@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#04182e">
+<meta name="theme-color" content="#06283a">
 <title>Szigetépítők</title>
 <meta name="description" content="Szigetépítők – online társasjáték barátokkal vagy botok ellen.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="styles.css?v=7">
+<link rel="stylesheet" href="styles.css?v=8">
 </head>
 <body>
 <div class="sea-glow" aria-hidden="true"></div>
@@ -167,6 +167,10 @@
       <span id="thinkingText"></span>
     </div>
 
+    <section class="players-strip" aria-label="Játékosok">
+      <div id="playerCards"></div>
+    </section>
+
     <div class="game-grid">
       <div class="board-col">
         <div class="board-frame">
@@ -186,11 +190,6 @@
       </div>
 
       <aside class="side-col">
-        <div class="card players-card">
-          <h2 class="section-title">Játékosok</h2>
-          <div id="playerCards"></div>
-        </div>
-
         <div class="card hand-card">
           <h2 class="section-title">🃏 A kezed <span class="count-pill" id="handCount"></span></h2>
           <div class="hand" id="hand"></div>
@@ -290,6 +289,6 @@
   <p>Szigetépítők · építs, kereskedj, győzz 🏝️</p>
 </footer>
 
-<script src="app.js?v=7"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>

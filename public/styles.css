@@ -819,3 +819,312 @@ body{background:radial-gradient(1000px 560px at 50% -12%,rgba(94,190,178,.20),tr
   .trade-offer-part{padding:10px 7px}
   .trade-offer-part strong{font-size:.98rem}
 }
+
+/* ================= V8: teljesen új vizuális rendszer =================
+   Prémium modern társasjáték: mély tenger + krém panelek + arany.
+   Játékosok fent, tábla a főszereplő, nyugodt arányok. */
+:root{
+  --ink:#22333d; --ink-soft:#5d6f78;
+  --cream:#f7efdb; --cream-2:#fffaf0; --cream-line:#e3d3ae;
+  --gold:#c98f1f; --gold-2:#e9b64c;
+  --sea-deep:#06283a; --sea:#0a3a52;
+  --teal:#1f8a76; --teal-dark:#14685a;
+  --text:#f4efe3; --muted:#b9cdc9;
+  --border:rgba(233,200,140,.30); --border-soft:rgba(233,200,140,.16);
+}
+body{
+  background:
+    radial-gradient(1200px 620px at 50% -14%, rgba(64,160,170,.28), transparent 62%),
+    radial-gradient(900px 520px at 88% 108%, rgba(233,182,76,.10), transparent 60%),
+    linear-gradient(180deg,#0b3d55 0%,#072c40 48%,#041e2e 100%);
+  font-family:"Avenir Next","Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+.sea-glow{display:none}
+.topbar{background:rgba(5,32,46,.88);border-bottom:1px solid rgba(233,200,140,.22)}
+.brand-text{letter-spacing:.01em}
+.brand-text span{color:var(--gold-2)}
+main{max-width:1680px;padding:clamp(12px,2vw,24px)}
+body:has(#gameView:not([hidden])) main{padding-top:14px;padding-bottom:172px}
+
+/* krém panelek mindenhol */
+.card{
+  background:linear-gradient(180deg,var(--cream-2),var(--cream));
+  color:var(--ink);border:1px solid var(--cream-line);border-radius:20px;
+  box-shadow:0 18px 40px rgba(2,18,28,.38),inset 0 1px 0 #ffffff;
+}
+.card .section-title,.card h2{color:var(--ink)}
+.card .note,.card .steps,.card .rules-body{color:var(--ink-soft)}
+.card .steps strong,.card .rules-body strong,.card .rules-body h3{color:var(--ink)}
+.count-pill{background:var(--sea);color:var(--cream)}
+.field>span{color:var(--ink-soft)}
+.field input,.field select{background:#fffdf6;border-color:var(--cream-line);color:var(--ink)}
+.field input:focus,.field select:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(233,182,76,.35)}
+.field input::placeholder{color:#9aa7ab}
+.divider{color:var(--ink-soft)}
+.divider::before,.divider::after{background:var(--cream-line)}
+.form-hint{color:var(--ink-soft)}
+.btn-amber{background:linear-gradient(180deg,#f2c35c,#dd9d26);color:#3a2703;box-shadow:0 10px 22px rgba(221,157,38,.35)}
+.btn-teal{background:linear-gradient(180deg,#2ba58d,#177a66);color:#eafff8;box-shadow:0 10px 22px rgba(23,122,102,.32)}
+.btn-outline{background:#fffdf6;border-color:var(--gold);color:#8a5f0e}
+.btn-ghost{background:rgba(247,239,219,.10);border-color:rgba(233,200,140,.35);color:var(--text)}
+.card .btn-ghost{background:#fffdf6;border-color:var(--cream-line);color:var(--ink)}
+.card .btn-danger-ghost{color:#b3372f}
+.hero-kicker{color:var(--gold-2)}
+.hero h1 em{color:var(--gold-2)}
+.hero-resources li{background:rgba(6,40,58,.55);border-color:rgba(233,200,140,.30);color:var(--text)}
+.lobby-player{background:#fffdf6;border-color:var(--cream-line);color:var(--ink)}
+.tag{background:#e7f2ee;color:#14685a}
+.tag.host{background:#fbeecd;color:#8a5f0e}
+.tag.you{background:#e3eefb;color:#2456a6}
+.tag.bot{background:#eee7fb;color:#5b439e}
+.room-code{color:var(--gold);text-shadow:none}
+
+/* játék fejléc + körsáv */
+.game-head{margin-bottom:10px}
+.phase-pill{background:linear-gradient(180deg,#f2c35c,#dd9d26);color:#3a2703}
+.room-pill{background:rgba(6,40,58,.6);border-color:rgba(233,200,140,.30);color:var(--muted)}
+.room-pill strong{color:var(--gold-2)}
+.turn-banner{
+  background:linear-gradient(180deg,#fffaf0,#f7efdb);color:var(--ink);
+  border:1px solid var(--cream-line);border-radius:16px;padding:11px 18px;margin-bottom:12px;
+  box-shadow:0 12px 28px rgba(2,18,28,.30);
+}
+.turn-banner.waiting{background:rgba(6,40,58,.62);border-color:rgba(233,200,140,.28);color:var(--muted)}
+.turn-banner.robber{background:linear-gradient(180deg,#fdeceb,#f9dcd8);border-color:#e5a49c;color:#7c2d24}
+.thinking-banner{background:rgba(46,32,84,.55);border-color:rgba(190,170,250,.45);color:#e6defc;border-radius:16px}
+
+/* játékosok fent, vízszintes sáv */
+.players-strip{margin-bottom:14px}
+#playerCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.player-card{
+  display:flex;align-items:center;gap:13px;min-width:0;position:relative;overflow:hidden;
+  background:linear-gradient(180deg,rgba(255,250,240,.10),rgba(255,250,240,.03)),rgba(6,40,58,.78);
+  border:1.5px solid rgba(233,200,140,.26);border-radius:18px;padding:12px 16px 12px 20px;
+  box-shadow:0 14px 30px rgba(2,18,28,.32);color:var(--text);
+}
+.player-card::before{
+  content:"";position:absolute;left:0;top:0;bottom:0;width:7px;background:var(--player-color,#999);
+}
+.player-card.current{
+  border-color:var(--gold-2);
+  box-shadow:0 0 0 2px rgba(233,182,76,.45),0 16px 34px rgba(2,18,28,.40);
+  background:linear-gradient(180deg,rgba(242,195,92,.20),rgba(242,195,92,.05)),rgba(6,40,58,.85);
+}
+.player-avatar{
+  width:46px;height:46px;flex:none;border-radius:50%;display:grid;place-items:center;
+  background:var(--player-color,#999);color:#fff;font-size:1.25rem;font-weight:900;
+  border:2.5px solid #ffffff;box-shadow:0 6px 14px rgba(0,0,0,.35);
+}
+.player-card .pinfo{flex:1;min-width:0}
+.player-card .pname{font-size:1.06rem;font-weight:850;display:flex;align-items:center;gap:7px;flex-wrap:wrap;color:#fffaf0}
+.player-card .pname .name-text{max-width:none}
+.turn-chip{
+  font-size:.72rem;font-weight:900;letter-spacing:.03em;color:#3a2703;
+  background:linear-gradient(180deg,#f2c35c,#dd9d26);border-radius:999px;padding:2px 9px;white-space:nowrap;
+}
+.player-card .psub{display:flex;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:.9rem;font-weight:700;margin-top:2px}
+.player-badge{
+  font-size:.74rem;font-weight:850;color:#3a2703;background:#f2c35c;border-radius:999px;padding:1px 8px;
+}
+.player-badge.soft{background:rgba(247,239,219,.16);color:var(--muted)}
+.player-card .pscore{text-align:center;flex:none;padding-left:6px}
+.player-card .pscore b{display:block;font-size:1.9rem;line-height:1;color:var(--gold-2)}
+.player-card .pscore span{font-size:.68rem;color:var(--muted);font-weight:800;letter-spacing:.09em;text-transform:uppercase}
+
+/* elrendezés: tábla nagy, oldalt kéz+kereskedelem+napló */
+.game-grid{grid-template-columns:minmax(0,1fr) minmax(350px,400px);gap:16px;align-items:start}
+.board-col{position:sticky;top:62px}
+.side-col{
+  position:sticky;top:62px;display:grid;gap:14px;
+  max-height:calc(100dvh - 196px);overflow-y:auto;overscroll-behavior:contain;
+  padding-right:2px;scrollbar-width:thin;scrollbar-color:rgba(233,182,76,.6) transparent;
+}
+.board-frame{
+  border-radius:26px;border:1px solid rgba(233,200,140,.45);padding:0;overflow:hidden;
+  background:linear-gradient(180deg,#125a76,#07344a);
+  box-shadow:0 30px 70px rgba(2,18,28,.5),inset 0 0 0 1px rgba(255,255,255,.06);
+}
+.board-frame::after{box-shadow:inset 0 0 80px rgba(3,30,44,.28),inset 0 1px 0 rgba(255,255,255,.14)}
+#boardSvg{height:clamp(540px,calc(100dvh - 330px),880px)}
+.map-controls,.map-hint,.board-legend{
+  background:rgba(5,32,46,.82);border:1px solid rgba(233,200,140,.38);color:#f7ecd2;
+}
+.map-control-btn{background:linear-gradient(180deg,#17536e,#0b354c);border-color:rgba(233,200,140,.38);color:#fff7df}
+.zoom-level{color:#f2d492}
+
+/* tábla SVG: krém elválasztók, erős kontraszt */
+.tile-hex{stroke:#f7efdb;stroke-linejoin:round}
+.tile-frame{fill:none;stroke:rgba(255,255,255,.28);pointer-events:none}
+.tile-producing .tile-hex{stroke:#ffd34d}
+.tile-producing{filter:drop-shadow(0 0 12px rgba(255,211,77,.95))}
+.tile-clickable:hover .tile-hex{stroke:#ffffff}
+.tile-robber-target .tile-hex{stroke:#ff8a7a;stroke-dasharray:.12 .09}
+.number-badge .badge-face{filter:drop-shadow(0 4px 4px rgba(20,30,20,.40))}
+.number-badge text{fill:#4a2c08}
+.number-badge.hot text{fill:#c81e1e}
+.road-casing{stroke:#ffffff;stroke-linecap:round;pointer-events:none}
+.road-line{stroke-linecap:round;pointer-events:none}
+.road-highlight{stroke:rgba(255,250,235,.92);stroke-linecap:round;pointer-events:none}
+.building{filter:drop-shadow(0 4px 4px rgba(5,25,35,.45));pointer-events:none}
+.legal-road .glow-line{stroke:#f2b63c;stroke-linecap:round;filter:drop-shadow(0 0 7px rgba(242,182,60,.9));animation:legalroadpulse 1.5s ease-in-out infinite}
+.legal-road:hover .glow-line{stroke:#ffd34d}
+@keyframes legalroadpulse{0%,100%{opacity:.78}50%{opacity:1}}
+.legal-vertex .ghost{opacity:0;transition:opacity .16s ease;pointer-events:none}
+.legal-vertex:hover .ghost,.legal-vertex:focus .ghost,.legal-vertex:focus-visible .ghost{opacity:.95}
+.legal-vertex .ghost-ring{
+  fill:rgba(255,243,196,.22);stroke:#ffffff;stroke-dasharray:none;
+  animation:legalpulse 1.5s ease-in-out infinite;
+}
+.legal-dot{fill:#f2b63c;stroke:#ffffff;stroke-width:.045;pointer-events:none}
+.legal-dot-halo{fill:rgba(242,182,60,.30);pointer-events:none;animation:legalpulse 1.5s ease-in-out infinite}
+.legal-vertex:hover .legal-dot,.legal-vertex:focus .legal-dot{fill:#ffd34d}
+@keyframes legalpulse{0%,100%{opacity:.6}50%{opacity:1}}
+
+/* kéz + költségek krém panelben */
+.hand-card,.trade-card,.log-card{padding:18px}
+.hand-res{background:#fffdf6;border:1.5px solid var(--cream-line);color:var(--ink);border-radius:14px}
+.hand-res .hname{color:var(--ink-soft)}
+.hand-res.wood{background:#e4f2e2;border-color:#9ccb9a}
+.hand-res.clay{background:#fbe7da;border-color:#e5a87e}
+.hand-res.grain{background:#fdf3cf;border-color:#e8cf7e}
+.hand-res.wool{background:#eef6d8;border-color:#bcd98a}
+.hand-res.ore{background:#e6edf4;border-color:#a9bfd2}
+.cost-row{background:#fffdf6;border:1px solid var(--cream-line);color:var(--ink)}
+.cost-row .cost-parts{color:var(--ink-soft)}
+.cost-part.ok{color:#1c7a4d}
+.cost-part.missing{color:#c0392b}
+.cost-state.ready{color:#1c7a4d}
+.cost-state.notready{color:var(--ink-soft)}
+
+/* kereskedelem: ugyanaz a krém/arany rendszer */
+.trade-head-note{color:var(--ink-soft)}
+.trade-builder,.bank-builder{
+  background:#fffdf6;border:1px solid var(--cream-line);border-radius:18px;padding:14px;
+}
+.trade-builder-title strong,.bank-head strong{color:var(--ink)}
+.trade-builder-title span,.bank-head span{color:var(--ink-soft)}
+.bank-rate{background:#fbeecd;color:#8a5f0e!important}
+.trade-side{
+  background:linear-gradient(180deg,#ffffff,#fdf6e3);border:1px solid var(--cream-line);border-radius:16px;
+}
+.trade-side-give{box-shadow:inset 0 3px 0 var(--gold-2)}
+.trade-side-want{box-shadow:inset 0 3px 0 #2ba58d}
+.trade-side-head h3{color:var(--ink)}
+.trade-side-head span{color:var(--ink-soft)}
+.resource-chip{
+  background:#ffffff;border:1.5px solid var(--cream-line);color:var(--ink);min-height:48px;
+}
+.resource-chip:hover{border-color:var(--gold);background:#fffaf0}
+.resource-chip.selected{
+  border-color:var(--gold);background:linear-gradient(180deg,#fbeecd,#f7e3ae);
+  box-shadow:0 0 0 1.5px rgba(201,143,31,.5),0 8px 16px rgba(160,110,20,.18);
+}
+.resource-chip-name{white-space:nowrap}
+.resource-chip-count{color:var(--ink-soft)}
+.trade-stepper button{background:var(--sea);border-color:var(--sea);color:var(--cream)}
+.trade-stepper strong{color:var(--ink)}
+.trade-flow-arrow{color:var(--gold)}
+.trade-summary{
+  background:#f7efdb;border:1px solid var(--cream-line);color:var(--ink);
+}
+.trade-summary strong{color:var(--ink)}
+.trade-note{color:var(--ink-soft)}
+.trade-note.warn{color:#c0392b}
+.bank-side h3{color:var(--ink)}
+.bank-columns{grid-template-columns:minmax(0,1fr);gap:8px}
+.bank-columns .trade-flow-arrow{transform:rotate(90deg);justify-self:center;font-size:1.2rem;line-height:1}
+.bank-chip{
+  background:#ffffff;border:1.5px solid var(--cream-line);color:var(--ink);min-height:60px;padding:6px 2px;
+}
+.bank-chip small{display:block;font-size:.6rem;font-weight:750;color:var(--ink-soft);max-width:100%;white-space:nowrap}
+.bank-chip b{color:var(--ink)}
+.bank-chip.selected{border-color:var(--gold);background:#fbeecd;box-shadow:0 0 0 1.5px rgba(201,143,31,.5)}
+.trade-offer-card{
+  background:linear-gradient(180deg,#fdf3cf,#f7e7ba);border:1.5px solid var(--gold);
+  box-shadow:0 14px 28px rgba(160,110,20,.20);
+}
+.trade-offer-title{color:var(--ink)}
+.trade-offer-part{background:#fffdf6;border:1px solid var(--cream-line)}
+.trade-offer-part span{color:var(--ink-soft)}
+.trade-offer-part strong{color:var(--ink)}
+
+/* napló */
+.log li{background:#fffdf6;border-left:3px solid #bcd8cf;color:var(--ink)}
+.log li:first-child{border-left-color:var(--gold)}
+.log .log-time{color:var(--ink-soft)}
+.log-empty{color:var(--ink-soft)}
+
+/* akciósáv */
+.action-dock{
+  background:linear-gradient(180deg,rgba(255,250,240,.10),transparent 40%),linear-gradient(180deg,rgba(10,52,72,.97),rgba(5,32,46,.98));
+  border:1px solid rgba(233,200,140,.45);border-radius:24px;
+  box-shadow:0 26px 60px rgba(2,18,28,.55),inset 0 1px 0 rgba(255,255,255,.12);
+}
+.dock-build .build-mode{
+  background:linear-gradient(180deg,#17536e,#0d3a50);border:1.5px solid rgba(233,200,140,.30);color:var(--text);
+}
+.dock-build .build-mode small{color:var(--muted)}
+.dock-build .build-mode.active{
+  border-color:var(--gold-2);background:linear-gradient(180deg,rgba(242,195,92,.30),rgba(242,195,92,.12));
+  box-shadow:0 0 0 2px rgba(233,182,76,.45);
+}
+.dock-hint{color:var(--muted)}
+.dock-end{background:linear-gradient(180deg,#2ba58d,#177a66);color:#eafff8;box-shadow:0 12px 26px rgba(23,122,102,.40)}
+.dice-total{color:var(--gold-2)}
+.dice-who{color:var(--muted)}
+
+/* modalok krémben */
+.modal{
+  background:linear-gradient(180deg,var(--cream-2),var(--cream));color:var(--ink);
+  border:1px solid var(--cream-line);
+}
+.modal .note{color:var(--ink-soft)}
+.victim-btn{background:#fffdf6;border-color:var(--cream-line);color:var(--ink)}
+.victim-btn .vsub{color:var(--ink-soft)}
+.winner-score{background:#fffdf6;border-color:var(--cream-line);color:var(--ink)}
+.winner-score b{color:var(--gold)}
+.winner-modal p{color:var(--ink-soft)}
+.toast{background:#0a3a52;border-color:rgba(233,200,140,.55);color:var(--text)}
+
+@media (max-width:1180px){
+  .game-grid{grid-template-columns:minmax(0,1fr) minmax(320px,360px)}
+}
+@media (max-width:980px){
+  body:has(#gameView:not([hidden])) main{padding-bottom:226px}
+  .game-grid{grid-template-columns:minmax(0,1fr)}
+  .board-col{position:static}
+  .side-col{position:static;max-height:none;overflow:visible;padding-right:0}
+  #boardSvg{height:clamp(460px,calc(100dvh - 400px),680px)}
+  #playerCards{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:4px;scrollbar-width:none}
+  #playerCards::-webkit-scrollbar{display:none}
+  .player-card{flex:0 0 min(78vw,300px);scroll-snap-align:start}
+}
+@media (max-width:560px){
+  body:has(#gameView:not([hidden])) main{padding:8px 8px 236px}
+  .players-strip{margin-bottom:10px}
+  .player-card{flex-basis:min(82vw,280px);padding:10px 13px 10px 17px;gap:10px}
+  .player-avatar{width:40px;height:40px;font-size:1.1rem}
+  .player-card .pname{font-size:.98rem}
+  .player-card .psub{gap:9px;font-size:.84rem}
+  .player-card .pscore b{font-size:1.55rem}
+  #boardSvg{height:clamp(420px,calc(100dvh - 430px),580px)}
+  .board-frame{border-radius:20px}
+  .hand-card,.trade-card,.log-card{padding:14px}
+  .bank-chip small{font-size:.56rem}
+}
+
+/* V8 finomhangolás a képernyőkép alapján */
+.legal-vertex .ghost{animation:none!important;opacity:0}
+.legal-vertex:hover .ghost,.legal-vertex:focus .ghost,.legal-vertex:focus-visible .ghost{opacity:.95}
+#boardSvg{height:clamp(500px,calc(100dvh - 478px),800px)}
+.side-col{max-height:calc(100dvh - 300px)}
+@media (max-width:980px){
+  #boardSvg{height:clamp(430px,52dvh,640px)}
+}
+@media (max-width:560px){
+  .game-head-right{display:none}
+  .turn-banner{padding:9px 12px;font-size:.95rem}
+  .thinking-banner{padding:7px 12px;font-size:.9rem}
+  #boardSvg{height:clamp(360px,44dvh,540px)}
+  .board-legend{display:none}
+}

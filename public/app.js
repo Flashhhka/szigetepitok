@@ -465,7 +465,7 @@ function seededRandom(seedText) {
 }
 function f(n) { return Math.round(n * 100) / 100; }
 
-const BOARD_PROJ_Y = 0.9;
+const BOARD_PROJ_Y = 0.94;
 let boardCamera = { scale: 1, x: 0, y: 0 };
 let boardViewBox = { minX: -5, minY: -5, w: 10, h: 10 };
 let suppressBoardClickUntil = 0;
@@ -654,322 +654,165 @@ function bindBoardCamera() {
 }
 
 function tileDecor(tile, u) {
-  const rnd = seededRandom(tile.id + ':' + tile.q + ':' + tile.r + ':' + tile.resource);
+  // Egyetlen nagy, azonnal felismerhető terepjel a mező felső felében.
+  // A számérme alul ül, így semmi nem verseng semmivel.
   const cx = tile.x;
   const cy = tile.y * BOARD_PROJ_Y;
-  const at = (dx, dy) => [cx + dx * u, cy + dy * 0.88 * u];
-  let s = '';
-
-  const shadow = (dx, dy, rx, ry, opacity) => {
-    const [x, y] = at(dx, dy);
-    return '<ellipse cx="' + f(x) + '" cy="' + f(y) + '" rx="' + f(rx * u) + '" ry="' + f(ry * u) +
-      '" fill="rgba(3,20,12,' + (opacity || 0.28) + ')"/>';
-  };
-  const rock = (dx, dy, scale, tone) => {
-    const [x, y] = at(dx, dy);
-    const w = 8 * scale * u; const h = 6 * scale * u;
-    return shadow(dx + 1.5, dy + 2.5, 8 * scale, 2.4 * scale, 0.22) +
-      '<polygon points="' + f(x - w) + ',' + f(y + h * 0.55) + ' ' + f(x - w * 0.45) + ',' + f(y - h * 0.55) +
-      ' ' + f(x + w * 0.2) + ',' + f(y - h) + ' ' + f(x + w) + ',' + f(y + h * 0.45) +
-      ' ' + f(x + w * 0.45) + ',' + f(y + h * 0.8) + ' ' + f(x - w * 0.35) + ',' + f(y + h * 0.8) +
-      '" fill="' + (tone || '#64748b') + '"/>' +
-      '<polygon points="' + f(x - w * 0.45) + ',' + f(y - h * 0.55) + ' ' + f(x + w * 0.2) + ',' + f(y - h) +
-      ' ' + f(x + w * 0.35) + ',' + f(y + h * 0.25) + ' ' + f(x - w * 0.1) + ',' + f(y + h * 0.35) +
-      '" fill="rgba(255,255,255,.28)"/>';
-  };
-  const bush = (dx, dy, scale, tone) => {
-    const [x, y] = at(dx, dy);
-    return shadow(dx + 1, dy + 3, 8 * scale, 2.2 * scale, 0.2) +
-      '<circle cx="' + f(x - 4.5 * scale * u) + '" cy="' + f(y) + '" r="' + f(5 * scale * u) + '" fill="' + tone + '"/>' +
-      '<circle cx="' + f(x + 4 * scale * u) + '" cy="' + f(y - 1 * u) + '" r="' + f(5.6 * scale * u) + '" fill="' + tone + '"/>' +
-      '<circle cx="' + f(x) + '" cy="' + f(y - 4 * scale * u) + '" r="' + f(6 * scale * u) + '" fill="' + tone + '"/>' +
-      '<circle cx="' + f(x - 2 * scale * u) + '" cy="' + f(y - 6 * scale * u) + '" r="' + f(1.1 * u) + '" fill="#bbf7d0" opacity=".8"/>' +
-      '<circle cx="' + f(x + 3.5 * scale * u) + '" cy="' + f(y - 3 * scale * u) + '" r="' + f(0.9 * u) + '" fill="#fef08a" opacity=".9"/>';
-  };
-  const tree = (dx, dy, scale, tone) => {
-    const [x, y] = at(dx, dy);
-    const w = 10.5 * scale * u;
-    const h = 25 * scale * u;
-    const dark = darken(tone, 0.62);
-    const light = darken(tone, 1.28);
-    let g = shadow(dx + 2.5, dy + 8, 10 * scale, 3 * scale, 0.3);
-    g += '<polygon points="' + f(x - 1.8 * u) + ',' + f(y + 8 * u) + ' ' + f(x - 0.8 * u) + ',' + f(y - 2 * u) +
-      ' ' + f(x + 1.4 * u) + ',' + f(y - 2 * u) + ' ' + f(x + 2.4 * u) + ',' + f(y + 8 * u) + '" fill="#5b3418"/>';
-    const layers = [[1, 0.34], [0.82, 0.02], [0.62, -0.3], [0.4, -0.58]];
-    layers.forEach((layer, i) => {
-      const lw = w * layer[0];
-      const base = y + h * layer[1];
-      const tip = base - h * 0.38;
-      g += '<polygon points="' + f(x) + ',' + f(tip) + ' ' + f(x - lw) + ',' + f(base) + ' ' + f(x) + ',' + f(base - h * 0.08) +
-        '" fill="' + dark + '"/>' +
-        '<polygon points="' + f(x) + ',' + f(tip) + ' ' + f(x + lw) + ',' + f(base) + ' ' + f(x) + ',' + f(base - h * 0.08) +
-        '" fill="' + (i % 2 ? tone : light) + '"/>';
-    });
-    g += '<circle cx="' + f(x - 2.5 * u) + '" cy="' + f(y - h * 0.48) + '" r="' + f(0.9 * u) + '" fill="#d9f99d" opacity=".75"/>';
-    return g;
-  };
-  const sheep = (dx, dy, flip, scale) => {
-    const [x, y] = at(dx, dy);
-    const d = flip ? -1 : 1;
-    const k = scale || 1;
-    let g = shadow(dx + 1.5, dy + 6, 10 * k, 2.6 * k, 0.25);
-    g += '<rect x="' + f(x - 6 * k * u) + '" y="' + f(y + 3.5 * k * u) + '" width="' + f(2.1 * k * u) + '" height="' + f(6 * k * u) + '" rx="' + f(u) + '" fill="#334155"/>' +
-      '<rect x="' + f(x + 3.8 * k * u) + '" y="' + f(y + 3.5 * k * u) + '" width="' + f(2.1 * k * u) + '" height="' + f(6 * k * u) + '" rx="' + f(u) + '" fill="#1e293b"/>';
-    const puffs = [[-6, 0, 5.2], [-2, -3.6, 6], [3, -3.2, 6.2], [6.5, 0.4, 5], [0, 1.8, 6.4]];
-    puffs.forEach((p, i) => {
-      g += '<circle cx="' + f(x + p[0] * k * u) + '" cy="' + f(y + p[1] * k * u) + '" r="' + f(p[2] * k * u) +
-        '" fill="' + (i % 2 ? '#f8fafc' : '#e8eef4') + '"/>';
-    });
-    g += '<ellipse cx="' + f(x + d * 10.5 * k * u) + '" cy="' + f(y - 1.5 * k * u) + '" rx="' + f(4.2 * k * u) +
-      '" ry="' + f(3.4 * k * u) + '" fill="#263746"/>' +
-      '<ellipse cx="' + f(x + d * 8.2 * k * u) + '" cy="' + f(y - 4.6 * k * u) + '" rx="' + f(2.8 * k * u) +
-      '" ry="' + f(1.5 * k * u) + '" fill="#263746" transform="rotate(' + (d * -24) + ' ' + f(x + d * 8.2 * k * u) + ' ' + f(y - 4.6 * k * u) + ')"/>' +
-      '<circle cx="' + f(x + d * 11.7 * k * u) + '" cy="' + f(y - 2.2 * k * u) + '" r="' + f(0.85 * u) + '" fill="#fff"/>' +
-      '<circle cx="' + f(x - 2 * k * u) + '" cy="' + f(y - 6.5 * k * u) + '" r="' + f(1 * u) + '" fill="#fff" opacity=".9"/>';
-    return g;
-  };
-  const wheat = (dx, dy, lean, scale) => {
-    const [x, y] = at(dx, dy);
-    const k = scale || 1;
-    let g = '<path d="M' + f(x) + ' ' + f(y + 12 * k * u) + ' Q' + f(x + lean * u) + ' ' + f(y) + ' ' +
-      f(x + lean * 1.8 * u) + ' ' + f(y - 15 * k * u) + '" fill="none" stroke="#92400e" style="stroke-width:' +
-      f(1.8 * u) + '" stroke-linecap="round"/>';
-    for (let i = 0; i < 5; i += 1) {
-      const gy = y - (3 + i * 3) * k * u;
-      const gx = x + lean * (0.65 + i * 0.3) * u;
-      g += '<ellipse cx="' + f(gx - 3.2 * k * u) + '" cy="' + f(gy) + '" rx="' + f(3.8 * k * u) + '" ry="' + f(2 * k * u) +
-        '" fill="#fbbf24" transform="rotate(-40 ' + f(gx - 3.2 * k * u) + ' ' + f(gy) + ')"/>' +
-        '<ellipse cx="' + f(gx + 3.2 * k * u) + '" cy="' + f(gy) + '" rx="' + f(3.8 * k * u) + '" ry="' + f(2 * k * u) +
-        '" fill="#f59e0b" transform="rotate(40 ' + f(gx + 3.2 * k * u) + ' ' + f(gy) + ')"/>';
-    }
-    return g;
-  };
-  const fence = (x1, y1, x2, y2) => {
-    const [ax, ay] = at(x1, y1);
-    const [bx, by] = at(x2, y2);
-    let g = '<line x1="' + f(ax) + '" y1="' + f(ay - 4 * u) + '" x2="' + f(bx) + '" y2="' + f(by - 4 * u) +
-      '" stroke="#7c4a21" style="stroke-width:' + f(1.8 * u) + '" stroke-linecap="round"/>' +
-      '<line x1="' + f(ax) + '" y1="' + f(ay - 8 * u) + '" x2="' + f(bx) + '" y2="' + f(by - 8 * u) +
-      '" stroke="#96602c" style="stroke-width:' + f(1.6 * u) + '" stroke-linecap="round"/>';
-    for (let i = 0; i <= 4; i += 1) {
-      const x = ax + (bx - ax) * i / 4;
-      const y = ay + (by - ay) * i / 4;
-      g += '<rect x="' + f(x - 1.2 * u) + '" y="' + f(y - 11 * u) + '" width="' + f(2.4 * u) + '" height="' + f(12 * u) +
-        '" rx="' + f(0.8 * u) + '" fill="#6b3f1d"/>';
-    }
-    return g;
-  };
-  const grassTufts = (count, tone) => {
-    let g = '';
-    for (let i = 0; i < count; i += 1) {
-      const [x, y] = at(-36 + rnd() * 72, -31 + rnd() * 62);
-      if (Math.hypot(x - cx, (y - cy) / 0.88) < 19 * u) continue;
-      g += '<path d="M' + f(x) + ' ' + f(y) + ' q' + f(1.5 * u) + ' ' + f(-6 * u) + ' ' + f(3.8 * u) + ' ' + f(-6.5 * u) +
-        ' M' + f(x + 3 * u) + ' ' + f(y) + ' q' + f(0.2 * u) + ' ' + f(-6.5 * u) + ' ' + f(-2 * u) + ' ' + f(-7.5 * u) +
-        '" fill="none" stroke="' + tone + '" style="stroke-width:' + f(1.45 * u) + '" stroke-linecap="round" opacity=".75"/>';
-    }
-    return g;
-  };
+  const X = (dx) => f(cx + dx * u);
+  const Y = (dy) => f(cy + dy * u);
+  const ground = '<ellipse cx="' + X(0) + '" cy="' + Y(-4) + '" rx="' + f(30 * u) + '" ry="' + f(7 * u) +
+    '" fill="rgba(20,40,25,.20)"/>';
+  let s = ground;
 
   if (tile.resource === 'wood') {
-    s += '<ellipse cx="' + f(cx - 18 * u) + '" cy="' + f(cy + 20 * u) + '" rx="' + f(34 * u) + '" ry="' + f(13 * u) + '" fill="rgba(20,83,45,.45)"/>' +
-      '<ellipse cx="' + f(cx + 22 * u) + '" cy="' + f(cy - 18 * u) + '" rx="' + f(28 * u) + '" ry="' + f(11 * u) + '" fill="rgba(74,222,128,.13)"/>';
-    const tones = ['#166534', '#15803d', '#1b7a43', '#14532d'];
-    const spots = [
-      [-31, -22, 1.08], [-14, -31, 0.92], [18, -30, 1.02], [32, -17, 0.9],
-      [-35, 5, 0.96], [35, 7, 1.05], [-25, 25, 0.88], [4, 31, 0.8], [27, 25, 0.94],
-    ];
-    spots.slice(0, 6).forEach((sp, i) => {
-      s += tree(sp[0] + (rnd() - 0.5) * 4, sp[1] + (rnd() - 0.5) * 4, sp[2], tones[i % tones.length]);
-    });
-    s += bush(-34, 19, 0.72, '#2f7a45') + grassTufts(4, '#86efac');
+    const pine = (dx, base, h, w, tone) =>
+      '<rect x="' + X(dx - 2.2) + '" y="' + Y(base - 7) + '" width="' + f(4.4 * u) + '" height="' + f(8 * u) +
+      '" rx="' + f(1.6 * u) + '" fill="#5b3a1e"/>' +
+      '<polygon points="' + X(dx) + ',' + Y(base - h) + ' ' + X(dx - w) + ',' + Y(base - h * 0.42) + ' ' +
+      X(dx - w * 0.45) + ',' + Y(base - h * 0.42) + ' ' + X(dx - w * 0.82) + ',' + Y(base - 6) + ' ' +
+      X(dx + w * 0.82) + ',' + Y(base - 6) + ' ' + X(dx + w * 0.45) + ',' + Y(base - h * 0.42) + ' ' +
+      X(dx + w) + ',' + Y(base - h * 0.42) + '" fill="' + tone + '" stroke="rgba(255,255,255,.55)" style="stroke-width:' +
+      f(1.6 * u) + '" stroke-linejoin="round"/>';
+    s += pine(-20, -3, 27, 11, '#14532d') + pine(20, -3, 27, 11, '#166534') + pine(0, -1, 38, 14, '#1d7a44');
   } else if (tile.resource === 'clay') {
-    const terraces = [
-      [-42, 28, 42, 18, '#7c2d12'], [-38, 15, 38, 27, '#9a3d1e'],
-      [-32, 2, 32, 36, '#b34a24'], [-24, -11, 24, 43, '#c75b32'], [-15, -23, 15, 48, '#dd7a45'],
+    // téglafal: nagy, olvasható sorok
+    const rows = [
+      { y: -34, n: 3, off: 0 }, { y: -24, n: 3, off: 8 }, { y: -14, n: 3, off: 0 },
     ];
-    terraces.forEach((t) => {
-      const [lx, ly] = at(t[0], t[1]);
-      const [rx, ry] = at(t[2], t[1]);
-      const [mx, my] = at(0, t[3]);
-      s += '<polygon points="' + f(lx) + ',' + f(ly) + ' ' + f(cx) + ',' + f(cy + (t[1] - 13) * 0.88 * u) +
-        ' ' + f(rx) + ',' + f(ry) + ' ' + f(mx) + ',' + f(my) + '" fill="' + t[4] + '"/>' +
-        '<path d="M' + f(lx + 4 * u) + ' ' + f(ly + 2 * u) + ' Q' + f(cx) + ' ' + f(my - 3 * u) + ' ' + f(rx - 4 * u) + ' ' + f(ry + 2 * u) +
-        '" fill="none" stroke="rgba(255,220,190,.28)" style="stroke-width:' + f(1.5 * u) + '"/>';
-    });
-    for (let i = 0; i < 6; i += 1) {
-      const [x, y] = at(-34 + rnd() * 68, -29 + rnd() * 54);
-      if (Math.hypot(x - cx, y - cy) < 18 * u) continue;
-      s += '<ellipse cx="' + f(x) + '" cy="' + f(y) + '" rx="' + f((2 + rnd() * 2.6) * u) + '" ry="' + f((1.2 + rnd() * 1.4) * u) +
-        '" fill="' + (i % 2 ? '#7c2d12' : '#f0a36f') + '" opacity=".72"/>';
-    }
-    // téglastócok és kis daru
-    [[-29, 24], [27, 25]].forEach((base) => {
-      for (let row = 0; row < 3; row += 1) {
-        for (let col = 0; col < 3 - (row === 2 ? 1 : 0); col += 1) {
-          const [x, y] = at(base[0] + col * 7 + row * 2, base[1] - row * 4.5);
-          s += '<rect x="' + f(x) + '" y="' + f(y) + '" width="' + f(6.4 * u) + '" height="' + f(3.8 * u) +
-            '" rx="' + f(0.7 * u) + '" fill="' + (row % 2 ? '#c75b32' : '#e07a45') + '" stroke="rgba(90,35,15,.55)" style="stroke-width:' + f(0.7 * u) + '"/>';
-        }
+    const tones = ['#b84a26', '#cf5c30', '#a83f20'];
+    rows.forEach((row, ri) => {
+      for (let i = 0; i < row.n; i += 1) {
+        const x = -26 + row.off + i * 18 - (row.off ? 4 : 0);
+        s += '<rect x="' + X(x) + '" y="' + Y(row.y) + '" width="' + f(16 * u) + '" height="' + f(8.6 * u) +
+          '" rx="' + f(2 * u) + '" fill="' + tones[(ri + i) % 3] +
+          '" stroke="rgba(255,244,224,.75)" style="stroke-width:' + f(1.5 * u) + '"/>';
       }
     });
-    const [crx, cry] = at(25, -25);
-    s += shadow(25, -9, 12, 2.6, 0.24) +
-      '<g stroke="#5b3418" style="stroke-width:' + f(2.4 * u) + '" stroke-linecap="round">' +
-      '<line x1="' + f(crx) + '" y1="' + f(cry + 16 * u) + '" x2="' + f(crx) + '" y2="' + f(cry - 13 * u) + '"/>' +
-      '<line x1="' + f(crx - 13 * u) + '" y1="' + f(cry - 10 * u) + '" x2="' + f(crx + 12 * u) + '" y2="' + f(cry - 15 * u) + '"/>' +
-      '<line x1="' + f(crx) + '" y1="' + f(cry + 16 * u) + '" x2="' + f(crx - 10 * u) + '" y2="' + f(cry - 8 * u) + '"/>' +
-      '<line x1="' + f(crx + 9 * u) + '" y1="' + f(cry - 14.4 * u) + '" x2="' + f(crx + 9 * u) + '" y2="' + f(cry - 2 * u) + '"/>' +
-      '</g><rect x="' + f(crx + 4.5 * u) + '" y="' + f(cry - 2 * u) + '" width="' + f(9 * u) + '" height="' + f(6 * u) +
-      '" rx="' + f(u) + '" fill="#b45309" stroke="#5b3418" style="stroke-width:' + f(u) + '"/>';
+    s += '<path d="M' + X(-30) + ' ' + Y(-2) + ' Q' + X(0) + ' ' + Y(-9) + ' ' + X(30) + ' ' + Y(-2) +
+      '" fill="none" stroke="rgba(90,40,18,.55)" style="stroke-width:' + f(2.4 * u) + '" stroke-linecap="round"/>';
   } else if (tile.resource === 'grain') {
-    for (let row = 0; row < 4; row += 1) {
-      const y1 = -30 + row * 12;
-      const [lx, ly] = at(-43, y1);
-      const [rx, ry] = at(43, y1);
-      s += '<path d="M' + f(lx) + ' ' + f(ly) + ' Q' + f(cx) + ' ' + f(ly + 9 * u) + ' ' + f(rx) + ' ' + f(ry) +
-        ' L' + f(rx) + ' ' + f(ry + 7 * u) + ' Q' + f(cx) + ' ' + f(ly + 16 * u) + ' ' + f(lx) + ' ' + f(ly + 7 * u) +
-        ' Z" fill="' + (row % 2 ? 'rgba(180,115,10,.34)' : 'rgba(254,240,138,.22)') + '"/>' +
-        '<path d="M' + f(lx) + ' ' + f(ly + 3 * u) + ' Q' + f(cx) + ' ' + f(ly + 12 * u) + ' ' + f(rx) + ' ' + f(ry + 3 * u) +
-        '" fill="none" stroke="rgba(146,64,14,.48)" style="stroke-width:' + f(1.7 * u) + '"/>';
-    }
-    const spots = [
-      [-32, -20, 1], [-18, -29, 0.9], [17, -29, 0.95], [32, -19, 1],
-      [-36, 7, 0.92], [36, 8, 0.92], [-24, 27, 0.9], [0, 33, 0.82], [25, 27, 0.9],
-    ];
-    spots.slice(0, 6).forEach((sp, i) => {
-      s += wheat(sp[0] + (rnd() - 0.5) * 3, sp[1], i % 2 ? 3.4 : -3.4, sp[2]);
-    });
-      } else if (tile.resource === 'wool') {
-    s += '<ellipse cx="' + f(cx - 20 * u) + '" cy="' + f(cy + 18 * u) + '" rx="' + f(36 * u) + '" ry="' + f(15 * u) + '" fill="rgba(74,222,128,.18)"/>' +
-      '<ellipse cx="' + f(cx + 23 * u) + '" cy="' + f(cy - 17 * u) + '" rx="' + f(29 * u) + '" ry="' + f(12 * u) + '" fill="rgba(220,252,231,.16)"/>' +
-      grassTufts(8, '#2f7a45');
-    for (let i = 0; i < 6; i += 1) {
-      const [x, y] = at(-36 + rnd() * 72, -31 + rnd() * 62);
-      if (Math.hypot(x - cx, y - cy) < 19 * u) continue;
-      s += '<circle cx="' + f(x) + '" cy="' + f(y) + '" r="' + f(1.15 * u) + '" fill="' +
-        ['#fda4af', '#fef08a', '#ffffff'][i % 3] + '"/>';
-    }
-    s += sheep(-27, -18, false, 0.92) + sheep(27, -12, true, 0.98) + sheep(0, 27, false, 0.88);
+    const stalk = (dx, lean, h) => {
+      let g = '<path d="M' + X(dx) + ' ' + Y(0) + ' Q' + X(dx + lean * 0.4) + ' ' + Y(-h * 0.55) + ' ' +
+        X(dx + lean) + ' ' + Y(-h) + '" fill="none" stroke="#8a5a10" style="stroke-width:' + f(2.6 * u) +
+        '" stroke-linecap="round"/>';
+      for (let i = 0; i < 4; i += 1) {
+        const gy = -h + 4 + i * 7.5;
+        const gx = dx + lean * (1 - i * 0.13);
+        g += '<ellipse cx="' + X(gx - 5) + '" cy="' + Y(gy) + '" rx="' + f(6 * u) + '" ry="' + f(3.4 * u) +
+          '" fill="#f6c945" stroke="rgba(138,90,16,.65)" style="stroke-width:' + f(1.2 * u) +
+          '" transform="rotate(-38 ' + X(gx - 5) + ' ' + Y(gy) + ')"/>' +
+          '<ellipse cx="' + X(gx + 5) + '" cy="' + Y(gy) + '" rx="' + f(6 * u) + '" ry="' + f(3.4 * u) +
+          '" fill="#eaa92c" stroke="rgba(138,90,16,.65)" style="stroke-width:' + f(1.2 * u) +
+          '" transform="rotate(38 ' + X(gx + 5) + ' ' + Y(gy) + ')"/>';
+      }
+      return g;
+    };
+    s += stalk(-17, -6, 38) + stalk(17, 6, 38) + stalk(0, 0, 46);
+  } else if (tile.resource === 'wool') {
+    const sheep = (dx, dy, k, flip) => {
+      const d = flip ? -1 : 1;
+      let g = '<rect x="' + X(dx - 8 * k) + '" y="' + Y(dy + 4 * k) + '" width="' + f(3.4 * k * u) +
+        '" height="' + f(9 * k * u) + '" rx="' + f(1.6 * k * u) + '" fill="#2e3d4a"/>' +
+        '<rect x="' + X(dx + 5 * k) + '" y="' + Y(dy + 4 * k) + '" width="' + f(3.4 * k * u) +
+        '" height="' + f(9 * k * u) + '" rx="' + f(1.6 * k * u) + '" fill="#22313d"/>';
+      [[-9, -2, 8], [-3, -8, 9.5], [5, -8, 9.5], [10, -2, 8], [0, 1, 10]].forEach((p) => {
+        g += '<circle cx="' + X(dx + p[0] * k) + '" cy="' + Y(dy + p[1] * k) + '" r="' + f(p[2] * k * u) +
+          '" fill="#fdfcf6" stroke="rgba(90,110,90,.35)" style="stroke-width:' + f(1.2 * u) + '"/>';
+      });
+      g += '<ellipse cx="' + X(dx + d * 15 * k) + '" cy="' + Y(dy - 4 * k) + '" rx="' + f(6 * k * u) +
+        '" ry="' + f(5 * k * u) + '" fill="#2e3d4a"/>' +
+        '<circle cx="' + X(dx + d * 16.5 * k) + '" cy="' + Y(dy - 5.5 * k) + '" r="' + f(1.5 * k * u) + '" fill="#fff"/>';
+      return g;
+    };
+    s += sheep(-15, -14, 0.92, false) + sheep(16, -20, 0.8, true);
   } else if (tile.resource === 'ore') {
-    const peak = (dx, base, w, h, left, right) => {
-      const [x, y] = at(dx, base);
-      return shadow(dx + 3, base + 2, w * 0.82, 3.2, 0.28) +
-        '<polygon points="' + f(x - w * u) + ',' + f(y) + ' ' + f(x) + ',' + f(y - h * u) + ' ' + f(x - w * 0.08 * u) + ',' + f(y) +
-        '" fill="' + left + '"/>' +
-        '<polygon points="' + f(x) + ',' + f(y - h * u) + ' ' + f(x + w * u) + ',' + f(y) + ' ' + f(x - w * 0.08 * u) + ',' + f(y) +
-        '" fill="' + right + '"/>' +
-        '<polygon points="' + f(x - w * 0.34 * u) + ',' + f(y - h * 0.67 * u) + ' ' + f(x) + ',' + f(y - h * u) +
-        ' ' + f(x + w * 0.34 * u) + ',' + f(y - h * 0.67 * u) + ' ' + f(x + w * 0.13 * u) + ',' + f(y - h * 0.55 * u) +
-        ' ' + f(x) + ',' + f(y - h * 0.68 * u) + ' ' + f(x - w * 0.15 * u) + ',' + f(y - h * 0.55 * u) + '" fill="#f8fafc"/>' +
-        '<path d="M' + f(x - w * 0.42 * u) + ' ' + f(y - h * 0.28 * u) + ' l' + f(w * 0.24 * u) + ' ' + f(h * 0.12 * u) +
-        ' l' + f(-w * 0.1 * u) + ' ' + f(h * 0.16 * u) + '" fill="none" stroke="rgba(15,23,42,.35)" style="stroke-width:' + f(1.4 * u) + '"/>';
-    };
-    s += peak(-24, 27, 27, 52, '#3f4f63', '#64748b') +
-      peak(24, 29, 30, 62, '#4b5d72', '#7d8ea3') +
-      peak(0, 34, 22, 38, '#55677c', '#8496ab');
-    // bánya bejárat, kristályok, csillék
-    const [mx, my] = at(-27, 27);
-    s += '<path d="M' + f(mx - 8 * u) + ' ' + f(my + 8 * u) + ' v' + f(-8 * u) + ' a' + f(8 * u) + ' ' + f(8 * u) +
-      ' 0 0 1 ' + f(16 * u) + ' 0 v' + f(8 * u) + ' z" fill="#17202b" stroke="#8a5a2b" style="stroke-width:' + f(2.2 * u) + '"/>' +
-      '<line x1="' + f(mx - 11 * u) + '" y1="' + f(my + 10 * u) + '" x2="' + f(mx + 18 * u) + '" y2="' + f(my + 13 * u) +
-      '" stroke="#94a3b8" style="stroke-width:' + f(1.5 * u) + '"/>';
-    [[32, 22]].forEach((p, i) => {
-      const [x, y] = at(p[0], p[1]);
-      s += '<polygon points="' + f(x) + ',' + f(y - 10 * u) + ' ' + f(x + 4.5 * u) + ',' + f(y) + ' ' + f(x) + ',' + f(y + 5 * u) +
-        ' ' + f(x - 4.5 * u) + ',' + f(y) + '" fill="' + (i % 2 ? '#67e8f9' : '#a5f3fc') + '" opacity=".92"/>' +
-        '<polygon points="' + f(x) + ',' + f(y - 10 * u) + ' ' + f(x + 4.5 * u) + ',' + f(y) + ' ' + f(x) + ',' + f(y + 5 * u) +
-        '" fill="rgba(255,255,255,.45)"/>';
-    });
-    s += rock(36, 30, 0.58, '#64748b');
+    const peak = (dx, base, w, h, left, right) =>
+      '<polygon points="' + X(dx - w) + ',' + Y(base) + ' ' + X(dx) + ',' + Y(base - h) + ' ' + X(dx) + ',' + Y(base) +
+      '" fill="' + left + '" stroke="rgba(255,255,255,.5)" style="stroke-width:' + f(1.6 * u) + '" stroke-linejoin="round"/>' +
+      '<polygon points="' + X(dx) + ',' + Y(base - h) + ' ' + X(dx + w) + ',' + Y(base) + ' ' + X(dx) + ',' + Y(base) +
+      '" fill="' + right + '" stroke="rgba(255,255,255,.5)" style="stroke-width:' + f(1.6 * u) + '" stroke-linejoin="round"/>' +
+      '<polygon points="' + X(dx - w * 0.36) + ',' + Y(base - h * 0.66) + ' ' + X(dx) + ',' + Y(base - h) + ' ' +
+      X(dx + w * 0.36) + ',' + Y(base - h * 0.66) + ' ' + X(dx + w * 0.14) + ',' + Y(base - h * 0.54) + ' ' +
+      X(dx) + ',' + Y(base - h * 0.66) + ' ' + X(dx - w * 0.14) + ',' + Y(base - h * 0.54) + '" fill="#ffffff"/>';
+    s += peak(-17, -2, 21, 38, '#46586b', '#64788e') + peak(16, -2, 24, 48, '#52687e', '#7b90a6');
   } else { // desert
-    for (let i = 0; i < 3; i += 1) {
-      const y1 = -24 + i * 20;
-      const [lx, ly] = at(-44, y1);
-      const [rx, ry] = at(44, y1);
-      s += '<path d="M' + f(lx) + ' ' + f(ly) + ' Q' + f(cx - 16 * u) + ' ' + f(ly - 13 * u) + ' ' + f(cx + 5 * u) + ' ' + f(ly) +
-        ' T' + f(rx) + ' ' + f(ry) + ' L' + f(rx) + ' ' + f(ry + 8 * u) + ' Q' + f(cx) + ' ' + f(ly + 13 * u) + ' ' +
-        f(lx) + ' ' + f(ly + 8 * u) + ' Z" fill="' + (i % 2 ? 'rgba(217,164,65,.34)' : 'rgba(255,241,190,.28)') + '"/>' +
-        '<path d="M' + f(lx) + ' ' + f(ly + 2 * u) + ' Q' + f(cx - 16 * u) + ' ' + f(ly - 11 * u) + ' ' + f(cx + 5 * u) + ' ' + f(ly + 2 * u) +
-        ' T' + f(rx) + ' ' + f(ry + 2 * u) + '" fill="none" stroke="rgba(180,120,40,.5)" style="stroke-width:' + f(1.8 * u) + '"/>';
-    }
-    const cactus = (dx, dy, scale) => {
-      const [x, y] = at(dx, dy);
-      const k = scale;
-      return shadow(dx + 2, dy + 8, 9 * k, 2.4 * k, 0.22) +
-        '<g fill="#178a4c" stroke="#0f6b39" style="stroke-width:' + f(1.1 * u) + '">' +
-        '<rect x="' + f(x - 3 * k * u) + '" y="' + f(y - 20 * k * u) + '" width="' + f(6 * k * u) + '" height="' + f(29 * k * u) + '" rx="' + f(3 * k * u) + '"/>' +
-        '<rect x="' + f(x - 11 * k * u) + '" y="' + f(y - 13 * k * u) + '" width="' + f(5 * k * u) + '" height="' + f(13 * k * u) + '" rx="' + f(2.5 * k * u) + '"/>' +
-        '<rect x="' + f(x - 11 * k * u) + '" y="' + f(y - 5 * k * u) + '" width="' + f(9 * k * u) + '" height="' + f(5 * k * u) + '" rx="' + f(2.5 * k * u) + '"/>' +
-        '<rect x="' + f(x + 6 * k * u) + '" y="' + f(y - 16 * k * u) + '" width="' + f(5 * k * u) + '" height="' + f(15 * k * u) + '" rx="' + f(2.5 * k * u) + '"/>' +
-        '<rect x="' + f(x + 2 * k * u) + '" y="' + f(y - 7 * k * u) + '" width="' + f(9 * k * u) + '" height="' + f(5 * k * u) + '" rx="' + f(2.5 * k * u) + '"/>' +
-        '</g><circle cx="' + f(x) + '" cy="' + f(y - 21 * k * u) + '" r="' + f(2.2 * k * u) + '" fill="#fb7185"/>';
-    };
-    s += cactus(29, 13, 0.95) + rock(-27, -24, 0.68, '#a98a5f');
-    const [ox, oy] = at(-25, 2);
-    s += '<ellipse cx="' + f(ox) + '" cy="' + f(oy + 5 * u) + '" rx="' + f(13 * u) + '" ry="' + f(5.5 * u) + '" fill="#38bdf8" opacity=".82"/>' +
-      '<ellipse cx="' + f(ox - 3 * u) + '" cy="' + f(oy + 3.5 * u) + '" rx="' + f(7 * u) + '" ry="' + f(2.4 * u) + '" fill="#bae6fd" opacity=".75"/>';
+    s += '<circle cx="' + X(-21) + '" cy="' + Y(-30) + '" r="' + f(8.5 * u) +
+      '" fill="#f7b733" stroke="rgba(255,255,255,.7)" style="stroke-width:' + f(1.6 * u) + '"/>' +
+      '<path d="M' + X(-34) + ' ' + Y(-4) + ' Q' + X(-12) + ' ' + Y(-16) + ' ' + X(8) + ' ' + Y(-6) +
+      ' T' + X(34) + ' ' + Y(-4) + '" fill="none" stroke="rgba(166,116,44,.65)" style="stroke-width:' +
+      f(3 * u) + '" stroke-linecap="round"/>';
+    const dx = 17; const dy = -4;
+    s += '<g fill="#1e8a4c" stroke="rgba(255,255,255,.65)" style="stroke-width:' + f(1.6 * u) + '">' +
+      '<rect x="' + X(dx - 4.5) + '" y="' + Y(dy - 34) + '" width="' + f(9 * u) + '" height="' + f(36 * u) +
+      '" rx="' + f(4.5 * u) + '"/>' +
+      '<rect x="' + X(dx - 15) + '" y="' + Y(dy - 24) + '" width="' + f(7 * u) + '" height="' + f(16 * u) +
+      '" rx="' + f(3.5 * u) + '"/>' +
+      '<rect x="' + X(dx - 15) + '" y="' + Y(dy - 13) + '" width="' + f(12 * u) + '" height="' + f(7 * u) +
+      '" rx="' + f(3.5 * u) + '"/>' +
+      '<rect x="' + X(dx + 8) + '" y="' + Y(dy - 28) + '" width="' + f(7 * u) + '" height="' + f(18 * u) +
+      '" rx="' + f(3.5 * u) + '"/>' +
+      '<rect x="' + X(dx + 3) + '" y="' + Y(dy - 15) + '" width="' + f(12 * u) + '" height="' + f(7 * u) +
+      '" rx="' + f(3.5 * u) + '"/></g>' +
+      '<circle cx="' + X(dx) + '" cy="' + Y(dy - 36) + '" r="' + f(3.2 * u) + '" fill="#fb7185"/>';
   }
   return s;
 }
 
 function buildingSvg(x, y, color, type, u, ghost) {
-  const dark = darken(color, 0.58);
-  const mid = darken(color, 0.82);
-  const light = darken(color, 1.18);
-  const op = ghost ? ' opacity="0.88"' : '';
-  const shadow = '<ellipse cx="' + f(x + 2 * u) + '" cy="' + f(y + 11 * u) + '" rx="' + f((type === 'city' ? 17 : 14) * u) +
-    '" ry="' + f(4.2 * u) + '" fill="rgba(2,16,24,.38)"/>';
+  // Nagy, lapos prémium ikon: krém fal, játékosszínű tető, fehér körvonal.
+  const dark = darken(color, 0.62);
+  const op = ghost ? ' opacity="0.9"' : '';
+  const outline = ' stroke="#ffffff" style="stroke-width:' + f(2.4 * u) + '" stroke-linejoin="round"';
   if (type === 'city') {
-    return '<g class="building"' + op + '>' + shadow +
-      // alap és oldalfalak
-      '<polygon points="' + f(x - 14 * u) + ',' + f(y + 3 * u) + ' ' + f(x) + ',' + f(y - 4 * u) + ' ' + f(x) + ',' + f(y + 11 * u) +
-      ' ' + f(x - 14 * u) + ',' + f(y + 10 * u) + '" fill="' + mid + '" stroke="rgba(255,255,255,.85)" style="stroke-width:' + f(1.2 * u) + '" stroke-linejoin="round"/>' +
-      '<polygon points="' + f(x) + ',' + f(y - 4 * u) + ' ' + f(x + 14 * u) + ',' + f(y + 3 * u) + ' ' + f(x + 14 * u) + ',' + f(y + 10 * u) +
-      ' ' + f(x) + ',' + f(y + 11 * u) + '" fill="' + color + '" stroke="rgba(255,255,255,.85)" style="stroke-width:' + f(1.2 * u) + '" stroke-linejoin="round"/>' +
-      // toronytest
-      '<polygon points="' + f(x - 8 * u) + ',' + f(y - 15 * u) + ' ' + f(x) + ',' + f(y - 19 * u) + ' ' + f(x) + ',' + f(y + 3 * u) +
-      ' ' + f(x - 8 * u) + ',' + f(y + 1 * u) + '" fill="' + light + '" stroke="rgba(255,255,255,.9)" style="stroke-width:' + f(1.2 * u) + '" stroke-linejoin="round"/>' +
-      '<polygon points="' + f(x) + ',' + f(y - 19 * u) + ' ' + f(x + 8 * u) + ',' + f(y - 15 * u) + ' ' + f(x + 8 * u) + ',' + f(y + 1 * u) +
-      ' ' + f(x) + ',' + f(y + 3 * u) + '" fill="' + color + '" stroke="rgba(255,255,255,.9)" style="stroke-width:' + f(1.2 * u) + '" stroke-linejoin="round"/>' +
-      // mellvédek
-      '<g fill="' + dark + '">' +
-      '<rect x="' + f(x - 9 * u) + '" y="' + f(y - 20 * u) + '" width="' + f(4 * u) + '" height="' + f(6 * u) + '" rx="' + f(u) + '"/>' +
-      '<rect x="' + f(x - 2 * u) + '" y="' + f(y - 23 * u) + '" width="' + f(4 * u) + '" height="' + f(6 * u) + '" rx="' + f(u) + '"/>' +
-      '<rect x="' + f(x + 5 * u) + '" y="' + f(y - 20 * u) + '" width="' + f(4 * u) + '" height="' + f(6 * u) + '" rx="' + f(u) + '"/>' +
-      '</g>' +
-      '<line x1="' + f(x) + '" y1="' + f(y - 20 * u) + '" x2="' + f(x) + '" y2="' + f(y - 34 * u) + '" stroke="#e2e8f0" style="stroke-width:' + f(1.6 * u) + '"/>' +
-      '<polygon points="' + f(x) + ',' + f(y - 34 * u) + ' ' + f(x + 11 * u) + ',' + f(y - 30.5 * u) + ' ' + f(x) + ',' + f(y - 27 * u) +
-      '" fill="#fbbf24" stroke="#92400e" style="stroke-width:' + f(0.8 * u) + '" stroke-linejoin="round"/>' +
-      // világító ablakok és kapu
-      '<g fill="#fde68a" stroke="rgba(120,53,15,.65)" style="stroke-width:' + f(0.7 * u) + '">' +
-      '<rect x="' + f(x - 3 * u) + '" y="' + f(y - 14 * u) + '" width="' + f(6 * u) + '" height="' + f(8 * u) + '" rx="' + f(2.6 * u) + '"/>' +
-      '<rect x="' + f(x - 11 * u) + '" y="' + f(y + 1 * u) + '" width="' + f(5 * u) + '" height="' + f(5 * u) + '" rx="' + f(u) + '"/>' +
-      '<rect x="' + f(x + 6 * u) + '" y="' + f(y + 1 * u) + '" width="' + f(5 * u) + '" height="' + f(5 * u) + '" rx="' + f(u) + '"/>' +
-      '</g>' +
-      '<path d="M' + f(x - 3.6 * u) + ' ' + f(y + 11 * u) + ' v' + f(-7 * u) + ' a' + f(3.6 * u) + ' ' + f(3.6 * u) +
-      ' 0 0 1 ' + f(7.2 * u) + ' 0 v' + f(7 * u) + ' z" fill="' + dark + '"/>' +
+    return '<g class="building"' + op + '>' +
+      '<ellipse cx="' + f(x) + '" cy="' + f(y + 13 * u) + '" rx="' + f(24 * u) + '" ry="' + f(5.5 * u) +
+      '" fill="rgba(10,25,35,.42)"/>' +
+      // oldaltornyok
+      '<rect x="' + f(x - 21 * u) + '" y="' + f(y - 16 * u) + '" width="' + f(13 * u) + '" height="' + f(28 * u) +
+      '" rx="' + f(2 * u) + '" fill="#f3e7cf"' + outline + '/>' +
+      '<rect x="' + f(x + 8 * u) + '" y="' + f(y - 16 * u) + '" width="' + f(13 * u) + '" height="' + f(28 * u) +
+      '" rx="' + f(2 * u) + '" fill="#e9d9ba"' + outline + '/>' +
+      '<polygon points="' + f(x - 23.5 * u) + ',' + f(y - 15 * u) + ' ' + f(x - 14.5 * u) + ',' + f(y - 27 * u) + ' ' +
+      f(x - 5.5 * u) + ',' + f(y - 15 * u) + '" fill="' + dark + '"' + outline + '/>' +
+      '<polygon points="' + f(x + 5.5 * u) + ',' + f(y - 15 * u) + ' ' + f(x + 14.5 * u) + ',' + f(y - 27 * u) + ' ' +
+      f(x + 23.5 * u) + ',' + f(y - 15 * u) + '" fill="' + dark + '"' + outline + '/>' +
+      // középső torony
+      '<rect x="' + f(x - 10 * u) + '" y="' + f(y - 26 * u) + '" width="' + f(20 * u) + '" height="' + f(38 * u) +
+      '" rx="' + f(2.5 * u) + '" fill="#fdf6e3"' + outline + '/>' +
+      '<polygon points="' + f(x - 13 * u) + ',' + f(y - 25 * u) + ' ' + f(x) + ',' + f(y - 42 * u) + ' ' +
+      f(x + 13 * u) + ',' + f(y - 25 * u) + '" fill="' + color + '"' + outline + '/>' +
+      '<line x1="' + f(x) + '" y1="' + f(y - 42 * u) + '" x2="' + f(x) + '" y2="' + f(y - 53 * u) +
+      '" stroke="#ffffff" style="stroke-width:' + f(2 * u) + '" stroke-linecap="round"/>' +
+      '<polygon points="' + f(x) + ',' + f(y - 53 * u) + ' ' + f(x + 12 * u) + ',' + f(y - 49.5 * u) + ' ' +
+      f(x) + ',' + f(y - 46 * u) + '" fill="' + color + '"' + outline + '/>' +
+      // ablakok és kapu
+      '<g fill="#f7b733" stroke="rgba(120,70,10,.55)" style="stroke-width:' + f(1 * u) + '">' +
+      '<rect x="' + f(x - 3.4 * u) + '" y="' + f(y - 20 * u) + '" width="' + f(6.8 * u) + '" height="' + f(9 * u) +
+      '" rx="' + f(3.2 * u) + '"/>' +
+      '<rect x="' + f(x - 17.5 * u) + '" y="' + f(y - 9 * u) + '" width="' + f(6 * u) + '" height="' + f(7 * u) +
+      '" rx="' + f(2.8 * u) + '"/>' +
+      '<rect x="' + f(x + 11.5 * u) + '" y="' + f(y - 9 * u) + '" width="' + f(6 * u) + '" height="' + f(7 * u) +
+      '" rx="' + f(2.8 * u) + '"/></g>' +
+      '<path d="M' + f(x - 4.6 * u) + ' ' + f(y + 12 * u) + ' v' + f(-10 * u) + ' a' + f(4.6 * u) + ' ' + f(4.6 * u) +
+      ' 0 0 1 ' + f(9.2 * u) + ' 0 v' + f(10 * u) + ' z" fill="' + dark + '"/>' +
       '</g>';
   }
-  return '<g class="building"' + op + '>' + shadow +
-    // izometrikus falak
-    '<polygon points="' + f(x - 11 * u) + ',' + f(y - 2 * u) + ' ' + f(x) + ',' + f(y - 7 * u) + ' ' + f(x) + ',' + f(y + 10 * u) +
-    ' ' + f(x - 11 * u) + ',' + f(y + 7 * u) + '" fill="' + mid + '" stroke="rgba(255,255,255,.88)" style="stroke-width:' + f(1.2 * u) + '" stroke-linejoin="round"/>' +
-    '<polygon points="' + f(x) + ',' + f(y - 7 * u) + ' ' + f(x + 11 * u) + ',' + f(y - 2 * u) + ' ' + f(x + 11 * u) + ',' + f(y + 7 * u) +
-    ' ' + f(x) + ',' + f(y + 10 * u) + '" fill="' + color + '" stroke="rgba(255,255,255,.88)" style="stroke-width:' + f(1.2 * u) + '" stroke-linejoin="round"/>' +
-    // tető két síkja
-    '<polygon points="' + f(x - 14 * u) + ',' + f(y - 2 * u) + ' ' + f(x) + ',' + f(y - 18 * u) + ' ' + f(x) + ',' + f(y - 7 * u) +
-    '" fill="' + dark + '" stroke="rgba(255,255,255,.9)" style="stroke-width:' + f(1.2 * u) + '" stroke-linejoin="round"/>' +
-    '<polygon points="' + f(x) + ',' + f(y - 18 * u) + ' ' + f(x + 14 * u) + ',' + f(y - 2 * u) + ' ' + f(x) + ',' + f(y - 7 * u) +
-    '" fill="' + darken(color, 0.72) + '" stroke="rgba(255,255,255,.9)" style="stroke-width:' + f(1.2 * u) + '" stroke-linejoin="round"/>' +
-    '<rect x="' + f(x + 5.2 * u) + '" y="' + f(y - 16 * u) + '" width="' + f(3.8 * u) + '" height="' + f(7 * u) + '" rx="' + f(0.8 * u) +
-    '" fill="' + dark + '" stroke="rgba(255,255,255,.65)" style="stroke-width:' + f(0.8 * u) + '"/>' +
-    '<g fill="#fde68a" stroke="rgba(120,53,15,.65)" style="stroke-width:' + f(0.7 * u) + '">' +
-    '<rect x="' + f(x - 8 * u) + '" y="' + f(y + 0.5 * u) + '" width="' + f(5 * u) + '" height="' + f(5 * u) + '" rx="' + f(u) + '"/>' +
-    '<rect x="' + f(x + 4.5 * u) + '" y="' + f(y - 0.5 * u) + '" width="' + f(5 * u) + '" height="' + f(5 * u) + '" rx="' + f(u) + '"/>' +
-    '</g>' +
-    '<path d="M' + f(x - 2.8 * u) + ' ' + f(y + 10 * u) + ' v' + f(-6.5 * u) + ' a' + f(2.8 * u) + ' ' + f(2.8 * u) +
-    ' 0 0 1 ' + f(5.6 * u) + ' 0 v' + f(6.5 * u) + ' z" fill="' + dark + '"/>' +
+  return '<g class="building"' + op + '>' +
+    '<ellipse cx="' + f(x) + '" cy="' + f(y + 12 * u) + '" rx="' + f(19 * u) + '" ry="' + f(5 * u) +
+    '" fill="rgba(10,25,35,.42)"/>' +
+    '<rect x="' + f(x + 7 * u) + '" y="' + f(y - 24 * u) + '" width="' + f(6.5 * u) + '" height="' + f(12 * u) +
+    '" rx="' + f(1.6 * u) + '" fill="' + dark + '"' + outline + '/>' +
+    '<rect x="' + f(x - 16 * u) + '" y="' + f(y - 7 * u) + '" width="' + f(32 * u) + '" height="' + f(19 * u) +
+    '" rx="' + f(2.5 * u) + '" fill="#fdf6e3"' + outline + '/>' +
+    '<polygon points="' + f(x - 20 * u) + ',' + f(y - 6 * u) + ' ' + f(x) + ',' + f(y - 25 * u) + ' ' +
+    f(x + 20 * u) + ',' + f(y - 6 * u) + '" fill="' + color + '"' + outline + '/>' +
+    '<g fill="#f7b733" stroke="rgba(120,70,10,.55)" style="stroke-width:' + f(1 * u) + '">' +
+    '<rect x="' + f(x - 10.5 * u) + '" y="' + f(y - 3 * u) + '" width="' + f(6.4 * u) + '" height="' + f(6.4 * u) +
+    '" rx="' + f(1.6 * u) + '"/>' +
+    '<rect x="' + f(x + 4.1 * u) + '" y="' + f(y - 3 * u) + '" width="' + f(6.4 * u) + '" height="' + f(6.4 * u) +
+    '" rx="' + f(1.6 * u) + '"/></g>' +
+    '<path d="M' + f(x - 3.8 * u) + ' ' + f(y + 12 * u) + ' v' + f(-9 * u) + ' a' + f(3.8 * u) + ' ' + f(3.8 * u) +
+    ' 0 0 1 ' + f(7.6 * u) + ' 0 v' + f(9 * u) + ' z" fill="' + dark + '"/>' +
     '</g>';
 }
 
@@ -1055,8 +898,8 @@ function renderBoard() {
 
   let s = '<defs>' +
     '<radialGradient id="seaGrad" cx="50%" cy="38%" r="78%">' +
-    '<stop offset="0%" stop-color="#1b7f96"/><stop offset="38%" stop-color="#12617c"/>' +
-    '<stop offset="72%" stop-color="#0b435f"/><stop offset="100%" stop-color="#062c42"/>' +
+    '<stop offset="0%" stop-color="#17708c"/><stop offset="42%" stop-color="#0f5570"/>' +
+    '<stop offset="74%" stop-color="#0a415c"/><stop offset="100%" stop-color="#062a40"/>' +
     '</radialGradient>' +
     '<radialGradient id="seaGlow" cx="50%" cy="50%" r="50%">' +
     '<stop offset="0%" stop-color="rgba(165,243,252,.22)"/><stop offset="62%" stop-color="rgba(94,234,212,.08)"/>' +
@@ -1067,12 +910,12 @@ function renderBoard() {
     '<stop offset="0%" stop-color="#f4dc9f"/><stop offset="100%" stop-color="#d9b96f"/></linearGradient>' +
     '<radialGradient id="badgeGrad" cx="38%" cy="30%" r="78%">' +
     '<stop offset="0%" stop-color="#fffdf2"/><stop offset="62%" stop-color="#fff0c2"/><stop offset="100%" stop-color="#e8c47c"/></radialGradient>' +
-    '<radialGradient id="grad-wood" cx="42%" cy="28%" r="82%"><stop offset="0%" stop-color="#62a86b"/><stop offset="58%" stop-color="#3d7f4c"/><stop offset="100%" stop-color="#275c36"/></radialGradient>' +
-    '<radialGradient id="grad-clay" cx="42%" cy="25%" r="84%"><stop offset="0%" stop-color="#e09a6d"/><stop offset="58%" stop-color="#c46a3d"/><stop offset="100%" stop-color="#8a4a2a"/></radialGradient>' +
-    '<radialGradient id="grad-grain" cx="42%" cy="25%" r="84%"><stop offset="0%" stop-color="#f2dd7e"/><stop offset="58%" stop-color="#dfbd4a"/><stop offset="100%" stop-color="#b08a24"/></radialGradient>' +
-    '<radialGradient id="grad-wool" cx="42%" cy="25%" r="84%"><stop offset="0%" stop-color="#a9c97a"/><stop offset="58%" stop-color="#7cab52"/><stop offset="100%" stop-color="#557f3a"/></radialGradient>' +
-    '<radialGradient id="grad-ore" cx="42%" cy="22%" r="86%"><stop offset="0%" stop-color="#aebccb"/><stop offset="58%" stop-color="#7d8ea3"/><stop offset="100%" stop-color="#52657a"/></radialGradient>' +
-    '<radialGradient id="grad-desert" cx="42%" cy="25%" r="84%"><stop offset="0%" stop-color="#f6e3aa"/><stop offset="58%" stop-color="#e8cd86"/><stop offset="100%" stop-color="#c6a15a"/></radialGradient>';
+    '<radialGradient id="grad-wood" cx="42%" cy="28%" r="82%"><stop offset="0%" stop-color="#4c9a5f"/><stop offset="58%" stop-color="#2e7d46"/><stop offset="100%" stop-color="#1c5c33"/></radialGradient>' +
+    '<radialGradient id="grad-clay" cx="42%" cy="25%" r="84%"><stop offset="0%" stop-color="#e08a52"/><stop offset="58%" stop-color="#c65a2e"/><stop offset="100%" stop-color="#93401f"/></radialGradient>' +
+    '<radialGradient id="grad-grain" cx="42%" cy="25%" r="84%"><stop offset="0%" stop-color="#f4d35e"/><stop offset="58%" stop-color="#e3b83a"/><stop offset="100%" stop-color="#b98a1e"/></radialGradient>' +
+    '<radialGradient id="grad-wool" cx="42%" cy="25%" r="84%"><stop offset="0%" stop-color="#b5d97e"/><stop offset="58%" stop-color="#8fbf57"/><stop offset="100%" stop-color="#63963e"/></radialGradient>' +
+    '<radialGradient id="grad-ore" cx="42%" cy="22%" r="86%"><stop offset="0%" stop-color="#a7b8c9"/><stop offset="58%" stop-color="#7d93ab"/><stop offset="100%" stop-color="#4e6379"/></radialGradient>' +
+    '<radialGradient id="grad-desert" cx="42%" cy="25%" r="84%"><stop offset="0%" stop-color="#f7e3ac"/><stop offset="58%" stop-color="#ecd08a"/><stop offset="100%" stop-color="#c9a45c"/></radialGradient>';
   b.tiles.forEach((tile) => {
     const geom = tileGeom.get(String(tile.id));
     s += '<clipPath id="clip-' + escapeHtml(tile.id) + '"><polygon points="' + points(geom.verts) + '"/></clipPath>';
@@ -1085,11 +928,11 @@ function renderBoard() {
     '<ellipse cx="' + f(minX + w / 2) + '" cy="' + f(minY + h * 0.52) + '" rx="' + f(w * 0.48) + '" ry="' + f(h * 0.43) +
     '" fill="url(#seaGlow)"/>';
   const seaRnd = seededRandom('sea:' + state.code);
-  for (let i = 0; i < 34; i += 1) {
+  for (let i = 0; i < 14; i += 1) {
     const x = minX - w * 0.18 + seaRnd() * w * 1.36;
     const y = minY - h * 0.14 + seaRnd() * h * 1.28;
     const len = (7 + seaRnd() * 15) * u;
-    const alpha = 0.07 + seaRnd() * 0.15;
+    const alpha = 0.05 + seaRnd() * 0.08;
     s += '<path d="M' + f(x) + ' ' + f(y) + ' q' + f(len / 4) + ' ' + f(-3 * u) + ' ' + f(len / 2) + ' 0 t' + f(len / 2) +
       ' 0" fill="none" stroke="rgba(165,243,252,' + f(alpha) + ')" style="stroke-width:' + f(1.45 * u) +
       '" stroke-linecap="round"/>';
@@ -1099,22 +942,16 @@ function renderBoard() {
   }
 
   const sortedTiles = b.tiles.slice().sort((a, b2) => a.y - b2.y || a.x - b2.x);
-  // sziget árnyéka és homokos talapzat
+  // sziget: egyetlen lágy árnyék + krém partvonal, semmi több
   sortedTiles.forEach((tile) => {
     const geom = tileGeom.get(String(tile.id));
-    s += '<polygon points="' + points(geom.verts, 3 * u, 15 * u, 1.12, geom.center) +
-      '" fill="rgba(3,35,48,.34)" stroke="rgba(103,232,249,.16)" style="stroke-width:' + f(2 * u) + '" stroke-linejoin="round"/>';
+    s += '<polygon points="' + points(geom.verts, 2 * u, 13 * u, 1.1, geom.center) +
+      '" fill="rgba(3,32,44,.38)" stroke-linejoin="round"/>';
   });
   sortedTiles.forEach((tile) => {
     const geom = tileGeom.get(String(tile.id));
-    s += '<polygon points="' + points(geom.verts, 0, 9 * u, 1.09, geom.center) +
-      '" fill="url(#sandGrad)" stroke="rgba(255,237,190,.72)" style="stroke-width:' + f(1.8 * u) + '" stroke-linejoin="round"/>';
-  });
-  // sziklaoldalak / kiemelés
-  sortedTiles.forEach((tile) => {
-    const geom = tileGeom.get(String(tile.id));
-    s += '<polygon points="' + points(geom.verts, 0, 6 * u, 1.02, geom.center) +
-      '" fill="url(#cliffGrad)" stroke="rgba(45,28,18,.72)" style="stroke-width:' + f(1.7 * u) + '" stroke-linejoin="round"/>';
+    s += '<polygon points="' + points(geom.verts, 0, 5 * u, 1.055, geom.center) +
+      '" fill="url(#sandGrad)" stroke="rgba(255,248,224,.9)" style="stroke-width:' + f(2 * u) + '" stroke-linejoin="round"/>';
   });
 
   // mezők, északról délre a térhatásért
@@ -1135,45 +972,32 @@ function renderBoard() {
       (clickable ? ' tabindex="0" role="button" aria-label="Rabló ide: ' + escapeHtml(res.name) + ' mező"' : '') + '>' +
       '<title>' + escapeHtml(res.icon + ' ' + res.name + (tile.number ? ' · ' + tile.number : '') +
         (isRobberHere ? ' · itt áll a rabló' : '') + (isProducing ? ' · most termelt' : '')) + '</title>' +
-      '<polygon class="tile-side" points="' + points(verts, 0, 3.8 * u, 1.006, center) +
-      '" fill="rgba(62,39,24,.88)" stroke="rgba(35,22,14,.75)" style="stroke-width:' + f(1.5 * u) + '" stroke-linejoin="round"/>' +
-      '<polygon class="tile-hex" points="' + pts + '" fill="url(#grad-' + resKey + ')" style="stroke-width:' + f(2.2 * u) + '"/>' +
+      '<polygon class="tile-hex" points="' + pts + '" fill="url(#grad-' + resKey + ')" style="stroke-width:' + f(5.2 * u) + '"/>' +
       '<g clip-path="url(#clip-' + escapeHtml(tile.id) + ')">' +
-      '<ellipse cx="' + f(center.x - 17 * u) + '" cy="' + f(center.y - 19 * u) + '" rx="' + f(35 * u) + '" ry="' + f(15 * u) +
-      '" fill="rgba(255,255,255,.13)"/>' + tileDecor(tile, u) +
-      '<polygon points="' + pts + '" fill="none" stroke="rgba(255,255,255,.18)" style="stroke-width:' + f(1 * u) + '" stroke-linejoin="round"/>' +
+      '<ellipse cx="' + f(center.x) + '" cy="' + f(center.y - 26 * u) + '" rx="' + f(38 * u) + '" ry="' + f(16 * u) +
+      '" fill="rgba(255,255,255,.14)"/>' + tileDecor(tile, u) +
       '</g>' +
-      '<polygon class="tile-frame" points="' + innerPts + '" style="stroke-width:' + f(1.05 * u) + '"/>';
+      '<polygon class="tile-frame" points="' + innerPts + '" style="stroke-width:' + f(1.1 * u) + '"/>';
     if (tile.number) {
       const hot = tile.number === 6 || tile.number === 8;
       const pips = 6 - Math.abs(7 - tile.number);
       s += '<g class="number-badge' + (hot ? ' hot' : '') + '">' +
-        '<ellipse cx="' + f(center.x + 1.5 * u) + '" cy="' + f(center.y + 15.5 * u) + '" rx="' + f(14 * u) + '" ry="' + f(4.2 * u) +
+        '<ellipse cx="' + f(center.x + 1.5 * u) + '" cy="' + f(center.y + 36 * u) + '" rx="' + f(15 * u) + '" ry="' + f(4.4 * u) +
         '" fill="rgba(30,18,6,.34)"/>' +
-        '<circle class="badge-face" cx="' + f(center.x) + '" cy="' + f(center.y) + '" r="' + f(14.8 * u) +
-        '" fill="url(#badgeGrad)" stroke="#8a4b12" style="stroke-width:' + f(1.8 * u) + '"/>' +
-        '<circle class="badge-inner" cx="' + f(center.x) + '" cy="' + f(center.y) + '" r="' + f(12.1 * u) +
+        '<circle class="badge-face" cx="' + f(center.x) + '" cy="' + f(center.y + 21 * u) + '" r="' + f(16.5 * u) +
+        '" fill="url(#badgeGrad)" stroke="#7a4a12" style="stroke-width:' + f(2.2 * u) + '"/>' +
+        '<circle class="badge-inner" cx="' + f(center.x) + '" cy="' + f(center.y + 21 * u) + '" r="' + f(13.6 * u) +
         '" fill="none" stroke="rgba(146,64,14,.38)" style="stroke-width:' + f(1 * u) + '"/>' +
-        '<text x="' + f(center.x) + '" y="' + f(center.y - 2.8 * u) + '" font-size="' + f(16.5 * u) + '">' + escapeHtml(tile.number) + '</text>';
+        '<text x="' + f(center.x) + '" y="' + f(center.y + 17.6 * u) + '" font-size="' + f(19 * u) + '">' + escapeHtml(tile.number) + '</text>';
       const spread = 4.55 * u;
       for (let i = 0; i < pips; i += 1) {
         const px = center.x + (i - (pips - 1) / 2) * spread;
-        s += '<circle class="pip" cx="' + f(px) + '" cy="' + f(center.y + 8.4 * u) + '" r="' + f(1.65 * u) +
+        s += '<circle class="pip" cx="' + f(px) + '" cy="' + f(center.y + 29.6 * u) + '" r="' + f(1.8 * u) +
           '" stroke="none" style="stroke:none"/>';
       }
       s += '</g>';
     }
     s += '</g>';
-  });
-
-  // üres élek halvány nyomvonala
-  b.edges.forEach((e) => {
-    const a = projectedVertexById(e.vertexIds[0]);
-    const c = projectedVertexById(e.vertexIds[1]);
-    if (!a || !c) return;
-    s += '<line x1="' + f(a.x) + '" y1="' + f(a.y) + '" x2="' + f(c.x) + '" y2="' + f(c.y) +
-      '" stroke="rgba(255,248,220,.20)" style="stroke-width:' + f(2.3 * u) +
-      ';stroke-dasharray:' + f(3.5 * u) + ' ' + f(4.5 * u) + '" stroke-linecap="round" pointer-events="none"/>';
   });
 
   // legális út-helyek
@@ -1188,10 +1012,12 @@ function renderBoard() {
       '<title>Ide építhetsz utat</title>' +
       '<line x1="' + f(a.x) + '" y1="' + f(a.y) + '" x2="' + f(c.x) + '" y2="' + f(c.y) +
       '" stroke="transparent" style="stroke-width:' + f(27 * u) + '" stroke-linecap="round"/>' +
-      '<line x1="' + f(a.x) + '" y1="' + f(a.y + 2 * u) + '" x2="' + f(c.x) + '" y2="' + f(c.y + 2 * u) +
-      '" stroke="rgba(40,24,8,.55)" style="stroke-width:' + f(10.5 * u) + '" stroke-linecap="round" pointer-events="none"/>' +
+      '<line x1="' + f(a.x) + '" y1="' + f(a.y) + '" x2="' + f(c.x) + '" y2="' + f(c.y) +
+      '" stroke="#ffffff" style="stroke-width:' + f(14.5 * u) + '" stroke-linecap="round" pointer-events="none"/>' +
       '<line class="glow-line" x1="' + f(a.x) + '" y1="' + f(a.y) + '" x2="' + f(c.x) + '" y2="' + f(c.y) +
-      '" style="stroke-width:' + f(6.4 * u) + ';stroke-dasharray:' + f(6.5 * u) + ' ' + f(5 * u) + '"/>' +
+      '" style="stroke-width:' + f(9.5 * u) + '"/>' +
+      '<circle cx="' + f(a.x) + '" cy="' + f(a.y) + '" r="' + f(5 * u) + '" fill="#fff7d6" stroke="#b97e10" style="stroke-width:' + f(1.8 * u) + '" pointer-events="none"/>' +
+      '<circle cx="' + f(c.x) + '" cy="' + f(c.y) + '" r="' + f(5 * u) + '" fill="#fff7d6" stroke="#b97e10" style="stroke-width:' + f(1.8 * u) + '" pointer-events="none"/>' +
       '</g>';
   });
 
@@ -1205,15 +1031,13 @@ function renderBoard() {
     const color = playerColor(playerById(r.playerId));
     s += '<g class="road-piece">' +
       '<line x1="' + f(a.x + 1.5 * u) + '" y1="' + f(a.y + 3.2 * u) + '" x2="' + f(c.x + 1.5 * u) + '" y2="' + f(c.y + 3.2 * u) +
-      '" stroke="rgba(20,12,5,.42)" style="stroke-width:' + f(12 * u) + '" stroke-linecap="round"/>' +
+      '" stroke="rgba(15,30,40,.45)" style="stroke-width:' + f(16 * u) + '" stroke-linecap="round"/>' +
       '<line class="road-casing" x1="' + f(a.x) + '" y1="' + f(a.y) + '" x2="' + f(c.x) + '" y2="' + f(c.y) +
-      '" style="stroke-width:' + f(11.8 * u) + '"/>' +
+      '" style="stroke-width:' + f(15.5 * u) + '"/>' +
       '<line class="road-line" x1="' + f(a.x) + '" y1="' + f(a.y) + '" x2="' + f(c.x) + '" y2="' + f(c.y) +
-      '" stroke="' + color + '" style="stroke-width:' + f(8.4 * u) + '"/>' +
-      '<line class="road-planks" x1="' + f(a.x) + '" y1="' + f(a.y) + '" x2="' + f(c.x) + '" y2="' + f(c.y) +
-      '" style="stroke-width:' + f(8.4 * u) + ';stroke-dasharray:' + f(1.7 * u) + ' ' + f(5.2 * u) + '"/>' +
-      '<line class="road-highlight" x1="' + f(a.x) + '" y1="' + f(a.y - 1.7 * u) + '" x2="' + f(c.x) + '" y2="' + f(c.y - 1.7 * u) +
-      '" style="stroke-width:' + f(1.7 * u) + '"/>' +
+      '" stroke="' + color + '" style="stroke-width:' + f(11 * u) + '"/>' +
+      '<line class="road-highlight" x1="' + f(a.x) + '" y1="' + f(a.y) + '" x2="' + f(c.x) + '" y2="' + f(c.y) +
+      '" style="stroke-width:' + f(2.2 * u) + ';stroke-dasharray:' + f(4.5 * u) + ' ' + f(5.5 * u) + '"/>' +
       '</g>';
   });
 
@@ -1239,11 +1063,11 @@ function renderBoard() {
       (ghostType === 'city' ? 'Város fejlesztése itt' : 'Ház építése ide') + '">' +
       '<title>' + (ghostType === 'city' ? 'Ezt a házat fejlesztheted várossá' : 'Ide építhetsz házat') + '</title>' +
       '<circle cx="' + f(v.x) + '" cy="' + f(v.y) + '" r="' + f(23 * u) + '" fill="transparent"/>' +
-      '<circle class="legal-dot-halo" cx="' + f(v.x) + '" cy="' + f(v.y) + '" r="' + f(7.5 * u) + '"/>' +
-      '<circle class="ghost-ring" cx="' + f(v.x) + '" cy="' + f(v.y) + '" r="' + f(7.5 * u) +
-      '" style="stroke-width:' + f(1.5 * u) + '"/>' +
-      '<circle class="legal-dot" cx="' + f(v.x) + '" cy="' + f(v.y) + '" r="' + f(2.6 * u) + '"/>' +
-      '<g class="ghost" transform="translate(' + f(v.x) + ' ' + f(v.y) + ') scale(0.68) translate(' + f(-v.x) + ' ' + f(-v.y) + ')">' +
+      '<circle class="legal-dot-halo" cx="' + f(v.x) + '" cy="' + f(v.y) + '" r="' + f(11 * u) + '"/>' +
+      '<circle class="ghost-ring" cx="' + f(v.x) + '" cy="' + f(v.y) + '" r="' + f(10 * u) +
+      '" style="stroke-width:' + f(2.6 * u) + '"/>' +
+      '<circle class="legal-dot" cx="' + f(v.x) + '" cy="' + f(v.y) + '" r="' + f(4.2 * u) + '"/>' +
+      '<g class="ghost" transform="translate(' + f(v.x) + ' ' + f(v.y) + ') scale(0.92) translate(' + f(-v.x) + ' ' + f(-v.y) + ')">' +
       buildingSvg(v.x, v.y, myColor, ghostType, u, true) + '</g>' +
       '</g>';
   });
@@ -1251,7 +1075,7 @@ function renderBoard() {
   const robberTile = tileById(state.robberTileId);
   if (robberTile) {
     const center = projectPoint(robberTile);
-    s += robberSvg(center.x + 22 * u, center.y - 17 * u, u);
+    s += robberSvg(center.x + 26 * u, center.y - 14 * u, u * 1.15);
   }
 
   s += '</g>';
@@ -1440,18 +1264,25 @@ function renderPlayers() {
   $('playerCards').innerHTML = players().map((p) => {
     const counts = pieceCounts(p.id);
     const isCurrent = sameId(p.id, turnId) && state.phase !== 'finished';
-    const roadInfo = p.hasLongestRoad
-      ? ' · 🛤️ leghosszabb út (+2)'
-      : (typeof p.longestRoad === 'number' && p.longestRoad > 0 ? ' · 🛤️ út: ' + p.longestRoad : '');
-    return '<div class="player-card' + (isCurrent ? ' current' : '') + '">' +
-      '<span class="player-dot" style="background:' + playerColor(p) + '"></span>' +
+    const isYou = sameId(p.id, viewerId());
+    const color = playerColor(p);
+    const initial = escapeHtml((p.name || '?').trim().charAt(0).toUpperCase() || '?');
+    const roadBadge = p.hasLongestRoad
+      ? '<span class="player-badge">🛤️ leghosszabb út +2</span>'
+      : (typeof p.longestRoad === 'number' && p.longestRoad > 0
+        ? '<span class="player-badge soft">🛤️ ' + p.longestRoad + '</span>' : '');
+    return '<div class="player-card' + (isCurrent ? ' current' : '') + (isYou ? ' you' : '') +
+      '" style="--player-color:' + color + '">' +
+      '<span class="player-avatar" aria-hidden="true">' + initial + '</span>' +
       '<div class="pinfo">' +
-        '<div class="pname">' + (isCurrent ? '<span class="turn-arrow">▶</span>' : '') +
-          '<span class="name-text">' + escapeHtml(p.name) + '</span>' + playerTags(p) + '</div>' +
-        '<div class="psub">🃏 ' + resourceTotal(p) + ' kártya · 🏠 ' + counts.house +
-          ' · 🏰 ' + counts.city + ' · 🛤️ ' + counts.road + roadInfo + '</div>' +
+        '<div class="pname"><span class="name-text">' + escapeHtml(p.name) + '</span>' + playerTags(p) +
+          (isCurrent ? '<span class="turn-chip">▶ következik</span>' : '') + '</div>' +
+        '<div class="psub"><span title="Nyersanyagkártyák">🃏 ' + resourceTotal(p) + '</span>' +
+          '<span title="Házak">🏠 ' + counts.house + '</span>' +
+          '<span title="Városok">🏰 ' + counts.city + '</span>' +
+          '<span title="Utak">🛤️ ' + counts.road + '</span>' + roadBadge + '</div>' +
       '</div>' +
-      '<div class="pscore"><b>' + (p.points != null ? p.points : 0) + '</b><span>PONT</span></div>' +
+      '<div class="pscore"><b>' + (p.points != null ? p.points : 0) + '</b><span>pont</span></div>' +
       '</div>';
   }).join('');
 }
