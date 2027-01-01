@@ -254,16 +254,16 @@ main{position:relative;z-index:1;max-width:1320px;margin:0 auto;padding:clamp(14
 /* SVG tábla elemek */
 .tile-hex{stroke:#0b3b4d;stroke-width:2.4;stroke-linejoin:round}
 .tile-frame{fill:none;stroke:rgba(255,255,255,.20);stroke-width:1.1;stroke-linejoin:round;pointer-events:none}
-.tile-producing .tile-hex{stroke:#fbbf24;stroke-width:3.4}
+.tile-producing .tile-hex{stroke:#fbbf24;stroke-width:.07}
 .tile-producing{filter:drop-shadow(0 0 9px rgba(251,191,36,.95))}
 .tile-clickable{cursor:pointer}
-.tile-clickable:hover .tile-hex{stroke:#f87171;stroke-width:3.6}
-.tile-robber-target .tile-hex{stroke:rgba(248,113,113,.75);stroke-dasharray:5 4}
-.number-badge circle{fill:#fff7e0;stroke:#b45309;stroke-width:1.6;filter:drop-shadow(0 2px 3px rgba(0,0,0,.45))}
+.tile-clickable:hover .tile-hex{stroke:#f87171;stroke-width:.07}
+.tile-robber-target .tile-hex{stroke:rgba(248,113,113,.75);stroke-dasharray:.1 .08}
+.number-badge circle{fill:#fff7e0;stroke:#b45309;stroke-width:.034;filter:drop-shadow(0 2px 3px rgba(0,0,0,.45))}
 .number-badge text{font-weight:900;fill:#78350f;text-anchor:middle;dominant-baseline:central}
 .number-badge.hot text{fill:#dc2626}
-.number-badge .pip{fill:#92400e}
-.number-badge.hot .pip{fill:#dc2626}
+.number-badge .pip{fill:#92400e;stroke:none;filter:none}
+.number-badge.hot .pip{fill:#dc2626;stroke:none}
 .robber-pawn{filter:drop-shadow(0 3px 4px rgba(0,0,0,.6))}
 .road-line{stroke-linecap:round;pointer-events:none}
 .road-casing{stroke:rgba(255,255,255,.92);stroke-linecap:round;pointer-events:none}
@@ -271,15 +271,15 @@ main{position:relative;z-index:1;max-width:1320px;margin:0 auto;padding:clamp(14
 .legal-road{cursor:pointer}
 .legal-road .glow-line{
   stroke:var(--amber2);stroke-linecap:round;opacity:.9;
-  stroke-dasharray:7 5;animation:dashmove 1s linear infinite;
+  stroke-dasharray:.12 .1;animation:dashmove 1s linear infinite;
   filter:drop-shadow(0 0 6px rgba(251,191,36,.95));
 }
 .legal-road:hover .glow-line{stroke:#fff}
-@keyframes dashmove{to{stroke-dashoffset:-24}}
+@keyframes dashmove{to{stroke-dashoffset:-.44}}
 .legal-vertex{cursor:pointer}
 .legal-vertex .ghost{opacity:.58;animation:ghostpulse 1.25s ease-in-out infinite}
 .legal-vertex .ghost-ring{
-  fill:rgba(255,247,204,.10);stroke:rgba(255,247,204,.92);stroke-width:1.5;stroke-dasharray:3 3;
+  fill:rgba(255,247,204,.10);stroke:rgba(255,247,204,.92);stroke-width:.03;stroke-dasharray:.06 .05;
   animation:ghostpulse 1.25s ease-in-out infinite;
 }
 .legal-vertex:focus,.legal-road:focus,.tile-clickable:focus{outline:none}
