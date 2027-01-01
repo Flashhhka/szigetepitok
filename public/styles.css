@@ -1168,3 +1168,11 @@ body{background:radial-gradient(1200px 620px at 50% -14%,rgba(64,205,230,.45),tr
 
 #boardSvg{height:clamp(500px,calc(100dvh - 318px),900px)}
 @media (max-width:560px){#boardSvg{height:clamp(360px,calc(100dvh - 452px),540px)}}
+
+/* v11 valódi 3D tábla (Three.js) */
+#board3d{position:relative;width:100%;height:clamp(500px,calc(100dvh - 318px),900px);overflow:hidden;border-radius:inherit;outline:none}
+#board3d canvas{display:block;width:100%;height:100%}
+#board3d:focus-visible{outline:3px solid var(--amber2);outline-offset:-3px}
+.board-frame{background:linear-gradient(180deg,#19b6d9,#06709f)}
+@media (max-width:980px){#board3d{height:clamp(430px,52dvh,640px)}}
+@media (max-width:560px){#board3d{height:clamp(360px,calc(100dvh - 452px),540px)}}

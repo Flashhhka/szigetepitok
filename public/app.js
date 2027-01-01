@@ -829,6 +829,32 @@ function robberSvg(x, y, u) {
 function renderBoard() {
   const svg = $('boardSvg');
   const b = board();
+  if (window.Board3D && Board3D.ready && b.tiles.length && b.vertices.length) {
+    const producing = ((state.dice && state.dice.producingTileIds) || []).map(String);
+    let legalVertices = [];
+    let legalEdges = [];
+    let ghostType = 'house';
+    if (!actionInFlight && isMyTurn()) {
+      if (state.phase === 'setup') {
+        if (setupStep() === 'house') legalVertices = legalHouseVertices();
+        else legalEdges = legalRoadEdges();
+      } else if (state.phase === 'main' && buildMode) {
+        if (buildMode === 'road') legalEdges = legalRoadEdges();
+        else { legalVertices = legalForMode(buildMode); ghostType = buildMode === 'city' ? 'city' : 'house'; }
+      }
+    }
+    const colors = {};
+    players().forEach((pl) => { colors[pl.id] = playerColor(pl); });
+    Board3D.update({
+      tiles: b.tiles, vertices: b.vertices, edges: b.edges,
+      buildings: state.buildings || [], roads: state.roads || [],
+      robberTileId: state.robberTileId,
+      legalVertices, legalEdges, ghostType,
+      myColor: playerColor(viewer()), colors, producing,
+      robberTargets: state.phase === 'robber' && isMyTurn() && !actionInFlight,
+    });
+    return;
+  }
   if (!b.tiles.length || !b.vertices.length) {
     svg.setAttribute('viewBox', '0 0 100 60');
     svg.innerHTML = '<text x="50" y="32" text-anchor="middle" fill="#9fc3d4" font-size="7">A tábla betöltése…</text>';
@@ -1890,9 +1916,11 @@ function onTileClicked(tileId) {
 
 /* ================= eseménykezelők ================= */
 function handleBoardNode(node) {
-  if (!node || !state || actionInFlight) return;
-  const kind = node.getAttribute('data-kind');
-  const rawId = node.getAttribute('data-id');
+  if (!node) return;
+  handleBoardPick(node.getAttribute('data-kind'), node.getAttribute('data-id'));
+}
+function handleBoardPick(kind, rawId) {
+  if (!state || actionInFlight) return;
   if (kind === 'tile') {
     const tile = board().tiles.find((t) => sameId(t.id, rawId));
     if (tile) onTileClicked(tile.id);
@@ -1995,12 +2023,23 @@ function bindEvents() {
       buildMode = buildMode === mode ? null : mode;
       renderGame();
       if (buildMode) {
-        $('boardSvg').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        document.querySelector('.board-frame').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       }
     });
   });
 
-  bindBoardCamera();
+  if (window.Board3D && Board3D.ready) {
+    $('zoomInBtn').addEventListener('click', () => Board3D.zoomIn());
+    $('zoomOutBtn').addEventListener('click', () => Board3D.zoomOut());
+    $('zoomResetBtn').addEventListener('click', () => Board3D.resetView());
+    $('board3d').addEventListener('keydown', (e) => {
+      if (e.key === '+' || e.key === '=') { e.preventDefault(); Board3D.zoomIn(); }
+      else if (e.key === '-' || e.key === '_') { e.preventDefault(); Board3D.zoomOut(); }
+      else if (e.key === '0') { e.preventDefault(); Board3D.resetView(); }
+    });
+  } else {
+    bindBoardCamera();
+  }
   $('boardSvg').addEventListener('click', (e) => {
     if (Date.now() < suppressBoardClickUntil) return;
     let node = e.target && e.target.closest ? e.target.closest('[data-kind]') : null;
@@ -2136,6 +2175,15 @@ function init() {
     $('homeHint').textContent = '🔑 Meghívóval érkeztél: a szobakód már ki van töltve, csak a neved kell a csatlakozáshoz!';
   }
 
+  if (window.Board3D) {
+    const ok3d = Board3D.init($('board3d'),
+      (kind, id) => handleBoardPick(kind, id),
+      (pct) => { const el = $('zoomLevel'); if (el) el.textContent = pct + '%'; });
+    if (ok3d) { $('boardSvg').hidden = true; }
+    else { $('board3d').hidden = true; $('boardSvg').hidden = false; }
+  } else {
+    $('board3d').hidden = true; $('boardSvg').hidden = false;
+  }
   bindEvents();
   view = 'home';
   render();

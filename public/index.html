@@ -7,7 +7,7 @@
 <title>Szigetépítők</title>
 <meta name="description" content="Szigetépítők – online társasjáték barátokkal vagy botok ellen.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="styles.css?v=10">
+<link rel="stylesheet" href="styles.css?v=11">
 </head>
 <body>
 <div class="sea-glow" aria-hidden="true"></div>
@@ -174,7 +174,8 @@
     <div class="game-grid">
       <div class="board-col">
         <div class="board-frame">
-          <svg id="boardSvg" role="img" aria-label="Szigetépítők játéktábla. Görgővel vagy két ujjal zoomolható, húzással mozgatható." tabindex="0"></svg>
+          <div id="board3d" tabindex="0" aria-label="Szigetépítők 3D játéktábla"></div>
+          <svg id="boardSvg" hidden role="img" aria-label="Szigetépítők játéktábla. Görgővel vagy két ujjal zoomolható, húzással mozgatható." tabindex="0"></svg>
           <div class="map-controls" aria-label="Térkép vezérlése">
             <button class="map-control-btn" id="zoomInBtn" type="button" aria-label="Térkép nagyítása">+</button>
             <span class="zoom-level" id="zoomLevel" aria-live="polite">100%</span>
@@ -289,6 +290,8 @@
   <p>Szigetépítők · építs, kereskedj, győzz 🏝️</p>
 </footer>
 
-<script src="app.js?v=10"></script>
+<script src="vendor/three.min.js"></script>
+<script src="board3d.js?v=11"></script>
+<script src="app.js?v=11"></script>
 </body>
 </html>
