@@ -19,7 +19,7 @@ const DEV_DECK_COMPOSITION = [
 ];
 
 export const BOT_NAMES = ['Boti', 'Robi', 'Zsiga', 'Pisti', 'Marci'];
-export const PLAYER_COLORS = ['#e11d2e', '#2563eb', '#f97316', '#9333ea'];
+export const PLAYER_COLORS = ['#e60023', '#0057ff', '#f96d00', '#8500e6'];
 export const WIN_POINTS = 10;
 export const PIECE_LIMITS = { road: 15, house: 5, city: 4 };
 export const MAX_PLAYERS = 4;

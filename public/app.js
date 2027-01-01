@@ -36,7 +36,7 @@ const PHASE_LABEL = {
   discard: '🗑️ Kártyaeldobás',
   finished: '🏆 Játék vége',
 };
-const PALETTE = ['#e11d2e', '#2563eb', '#f97316', '#9333ea', '#ec4899', '#0891b2'];
+const PALETTE = ['#e60023', '#0057ff', '#f96d00', '#8500e6', '#ff1493', '#00a6c8'];
 const COLOR_NAMES = {
   red: '#ef4444', piros: '#ef4444', blue: '#3b82f6', 'kék': '#3b82f6', kek: '#3b82f6',
   orange: '#f97316', narancs: '#f97316', yellow: '#eab308', 'sárga': '#eab308', sarga: '#eab308',
@@ -376,11 +376,18 @@ function playerName(id) {
   const p = playerById(id);
   return p ? p.name : 'Valaki';
 }
+const LEGACY_PLAYER_COLORS = {
+  '#e11d2e': '#e60023', '#2563eb': '#0057ff',
+  '#f97316': '#f96d00', '#9333ea': '#8500e6',
+};
 function playerColor(player) {
   if (!player) return '#94a3b8';
   const c = player.color;
   if (typeof c === 'string') {
-    if (/^#[0-9a-f]{3,8}$/i.test(c.trim())) return c.trim();
+    if (/^#[0-9a-f]{3,8}$/i.test(c.trim())) {
+      const hex = c.trim().toLowerCase();
+      return LEGACY_PLAYER_COLORS[hex] || c.trim();
+    }
     const named = COLOR_NAMES[c.trim().toLowerCase()];
     if (named) return named;
   }

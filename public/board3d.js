@@ -32,11 +32,11 @@
   }
 
   var TERRAIN = {
-    wood:   { top: '#2f8f46', side: '#256b35', accent: '#1e6b34' },
-    clay:   { top: '#c65f30', side: '#9c4c24', accent: '#b85a2e' },
-    grain:  { top: '#dfae35', side: '#b8892a', accent: '#d9a62e' },
-    wool:   { top: '#79bd45', side: '#5d9c34', accent: '#74b843' },
-    ore:    { top: '#7c8a99', side: '#5b6875', accent: '#71808f' },
+    wood:   { top: '#3b8a4e', side: '#2c6b3c', accent: '#2b7040' },
+    clay:   { top: '#bd6a42', side: '#94502f', accent: '#a95f3a' },
+    grain:  { top: '#d6ab45', side: '#ad8432', accent: '#c49a3c' },
+    wool:   { top: '#7cae58', side: '#5f8c42', accent: '#6f9d4e' },
+    ore:    { top: '#828f9b', side: '#626f7a', accent: '#75828e' },
     desert: { top: '#e6cb8a', side: '#c9a85e', accent: '#dec07e' },
   };
   var PIPS = { 2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 8: 5, 9: 4, 10: 3, 11: 2, 12: 1 };
@@ -47,6 +47,16 @@
     return new THREE.MeshStandardMaterial(o);
   }
   function shadowed(mesh) { mesh.castShadow = true; mesh.receiveShadow = true; return mesh; }
+  // A tulajdonos-színjelölések nem kapnak jelenetfényt: különben a narancs
+  // sárgává, a lila magentává, a piros rózsaszínné mosódna teljes nézetben.
+  function colorMatBasic(color, ghost, side) {
+    var c = new THREE.Color(color);
+    if (c.convertSRGBToLinear) c.convertSRGBToLinear();
+    var o = { color: c };
+    if (side) o.side = side;
+    if (ghost) { o.transparent = true; o.opacity = 0.8; }
+    return new THREE.MeshBasicMaterial(o);
+  }
 
   /* ---------- canvas textúrák ---------- */
   function makeCanvas(size) {
@@ -227,8 +237,8 @@
         upper.push({ x: cx + p[0], y: TOP_Y + h * 0.82, z: cz + p[1], sx: w / 0.2 * 0.68, sy: h / 0.62 * 0.72, sz: w / 0.2 * 0.68, ry: rnd() * 3 });
       });
       group.add(instanced(new THREE.CylinderGeometry(0.035, 0.045, 0.16, 6), mat('#6b4423'), trunks));
-      group.add(instanced(new THREE.ConeGeometry(0.2, 0.62, 8), mat('#176b31', { flatShading: true }), lower));
-      group.add(instanced(new THREE.ConeGeometry(0.2, 0.62, 8), mat('#278a43', { flatShading: true }), upper));
+      group.add(instanced(new THREE.ConeGeometry(0.2, 0.62, 8), mat('#2c7440', { flatShading: true }), lower));
+      group.add(instanced(new THREE.ConeGeometry(0.2, 0.62, 8), mat('#3b8a50', { flatShading: true }), upper));
     } else if (tile.resource === 'grain') {
       pts = scatterInHex(rnd, 64, 0.72, 0.44, 0.13);
       var stalks = [], heads = [];
@@ -237,11 +247,11 @@
         stalks.push({ x: cx + p[0], y: TOP_Y + h / 2, z: cz + p[1], sy: h / 0.4, rz: lean });
         heads.push({ x: cx + p[0] - lean * h * 0.8, y: TOP_Y + h + 0.05, z: cz + p[1], sy: 0.9 + rnd() * 0.5, rz: lean });
       });
-      group.add(instanced(new THREE.CylinderGeometry(0.012, 0.017, 0.4, 5), mat('#b57f14'), stalks, false));
-      group.add(instanced(new THREE.ConeGeometry(0.055, 0.18, 6), mat('#e0a81e', { flatShading: true }), heads, false));
+      group.add(instanced(new THREE.CylinderGeometry(0.012, 0.017, 0.4, 5), mat('#aa7d24'), stalks, false));
+      group.add(instanced(new THREE.ConeGeometry(0.055, 0.18, 6), mat('#d3a83a', { flatShading: true }), heads, false));
     } else if (tile.resource === 'wool') {
       pts = scatterInHex(rnd, 26, 0.72, 0.44, 0.2);
-      group.add(instanced(new THREE.ConeGeometry(0.05, 0.14, 6), mat('#5da83c', { flatShading: true }),
+      group.add(instanced(new THREE.ConeGeometry(0.05, 0.14, 6), mat('#699c4d', { flatShading: true }),
         pts.map(function (p) { return { x: cx + p[0], y: TOP_Y + 0.06, z: cz + p[1], sy: 0.8 + rnd() * 0.9, ry: rnd() * 3 }; }), false));
       var sheepPts = scatterInHex(rnd, 4, 0.64, 0.5, 0.4);
       var bodies = [], heads2 = [];
@@ -321,7 +331,21 @@
   function deepColor(color) {
     var c = new THREE.Color(color);
     c.multiplyScalar(0.72);
-    return '#' + c.getHexString();
+    return '#' + c.getHexString(THREE.SRGBColorSpace);
+  }
+  // A játékelemek színe szándékosan túl van telítve a terephez képest:
+  // a régi, tárolt játékosszínek is azonnal elkülönülnek minden mezőtől.
+  function vividColor(color) {
+    var c = new THREE.Color(color || '#999999');
+    var hsl = {};
+    c.getHSL(hsl, THREE.SRGBColorSpace);
+    c.setHSL(hsl.h, Math.max(0.96, hsl.s), Math.min(0.42, Math.max(0.37, hsl.l)), THREE.SRGBColorSpace);
+    return '#' + c.getHexString(THREE.SRGBColorSpace);
+  }
+  function mixColor(color, other, amount) {
+    var c = new THREE.Color(color);
+    c.lerp(new THREE.Color(other), amount);
+    return '#' + c.getHexString(THREE.SRGBColorSpace);
   }
 
   /* ---------- épületek (Age of Empires-stílus) ---------- */
@@ -329,14 +353,14 @@
   function stoneTexture() {
     if (buildingTexCache.stone) return buildingTexCache.stone;
     var cv = makeCanvas(256), c = cv[0], g = cv[1];
-    g.fillStyle = '#8d8578'; g.fillRect(0, 0, 256, 256);
+    g.fillStyle = '#a79d8d'; g.fillRect(0, 0, 256, 256);
     var rnd = seededRandom('stonewall');
     var rowH = 36;
     for (var row = 0; row * rowH < 256; row++) {
       var off = (row % 2) * 42;
       for (var x = -1; x < 4; x++) {
         var bx = x * 84 + off, by = row * rowH;
-        var tone = 118 + Math.floor(rnd() * 34);
+        var tone = 145 + Math.floor(rnd() * 36);
         g.fillStyle = 'rgb(' + tone + ',' + (tone - 6) + ',' + (tone - 18) + ')';
         g.fillRect(bx + 3, by + 3, 78, rowH - 6);
         g.fillStyle = 'rgba(255,255,255,.14)';
@@ -358,7 +382,7 @@
   function plasterTexture() {
     if (buildingTexCache.plaster) return buildingTexCache.plaster;
     var cv = makeCanvas(256), c = cv[0], g = cv[1];
-    g.fillStyle = '#f0dcba'; g.fillRect(0, 0, 256, 256);
+    g.fillStyle = '#fff1d2'; g.fillRect(0, 0, 256, 256);
     var rnd = seededRandom('plaster');
     for (var i = 0; i < 46; i++) {
       g.fillStyle = i % 2 ? 'rgba(205,170,115,.20)' : 'rgba(255,250,235,.28)';
@@ -380,7 +404,7 @@
     var key = 'roof:' + color;
     if (buildingTexCache[key]) return buildingTexCache[key];
     var cv = makeCanvas(256), c = cv[0], g = cv[1];
-    g.fillStyle = deepColor(color); g.fillRect(0, 0, 256, 256);
+    g.fillStyle = vividColor(color); g.fillRect(0, 0, 256, 256);
     var rnd = seededRandom(key);
     var rowH = 32;
     for (var row = 0; row * rowH < 256 + rowH; row++) {
@@ -389,10 +413,10 @@
         var bx = x * 42 + off, by = row * rowH;
         g.fillStyle = 'rgba(255,255,255,' + (0.04 + rnd() * 0.09) + ')';
         g.beginPath(); g.arc(bx + 21, by + rowH, 20, Math.PI, 0); g.fill();
-        g.strokeStyle = 'rgba(0,0,0,.38)'; g.lineWidth = 3;
+        g.strokeStyle = 'rgba(0,0,0,.30)'; g.lineWidth = 3;
         g.beginPath(); g.arc(bx + 21, by + rowH, 20, Math.PI, 0); g.stroke();
       }
-      g.fillStyle = 'rgba(0,0,0,.28)';
+      g.fillStyle = 'rgba(0,0,0,.22)';
       g.fillRect(0, row * rowH + rowH - 3, 256, 3);
     }
     var tex = new THREE.CanvasTexture(c);
@@ -440,21 +464,26 @@
   }
   function addGableRoof(g, width, depth, wallTop, rise, roofMat, gableMat, trimMat) {
     var halfD = depth / 2;
-    var slopeLen = Math.hypot(halfD, rise) + 0.07;
+    var slopeLen = Math.hypot(halfD, rise) + 0.11;
     var ang = Math.atan2(rise, halfD);
+    var outlineMat = mat('#ffffff', { roughness: 0.38 });
     // két tetősík (elöl-hátul), gerinc x irányban
     [1, -1].forEach(function (side) {
-      var slab = addBox(g, width + 0.1, 0.045, slopeLen, roofMat,
-        0, wallTop + rise / 2 + 0.012, side * halfD / 2, side * ang, 0, 0);
+      // Fehér körvonal-lap a színes tető alatt: teljes táblanézetben is
+      // elválasztja a tető sziluettjét erdőtől, gabonától és agyagtól.
+      addBox(g, width + 0.2, 0.028, slopeLen + 0.055, outlineMat,
+        0, wallTop + rise / 2 - 0.018, side * (halfD / 2 + 0.018), side * ang, 0, 0);
+      var slab = addBox(g, width + 0.14, 0.055, slopeLen, roofMat,
+        0, wallTop + rise / 2 + 0.018, side * halfD / 2, side * ang, 0, 0);
       slab.castShadow = true;
       // cserépsorok kiemelése vékony lécekkel
       for (var i = 1; i <= 3; i++) {
         var t = i / 4;
-        addBox(g, width + 0.1, 0.016, 0.03, trimMat,
+        addBox(g, width + 0.14, 0.016, 0.03, trimMat,
           0, wallTop + rise * (1 - t) + 0.038, side * (halfD * t + 0.012), side * ang, 0, 0);
       }
       // ereszdeszka
-      addBox(g, width + 0.12, 0.035, 0.05, trimMat, 0, wallTop - 0.005, side * (halfD + 0.045));
+      addBox(g, width + 0.2, 0.045, 0.055, outlineMat, 0, wallTop - 0.012, side * (halfD + 0.065));
     });
     // oromfalak háromszögei
     var shape = new THREE.Shape();
@@ -469,9 +498,10 @@
       g.add(tri);
     });
     // gerincgerenda
-    addBox(g, width + 0.14, 0.05, 0.07, trimMat, 0, wallTop + rise + 0.02, 0);
+    addBox(g, width + 0.2, 0.055, 0.075, outlineMat, 0, wallTop + rise + 0.025, 0);
   }
   function buildHouse(color, isCity, ghost) {
+    color = vividColor(color);
     var g = new THREE.Group();
     function M(c, opts) {
       var o = opts || {};
@@ -481,21 +511,26 @@
     var stoneMat = texMat(stoneTexture(), ghost);
     var plasterMat = texMat(plasterTexture(), ghost);
     var roofMat = texMat(roofTexture(color), ghost,
-      { emissive: color, emissiveIntensity: ghost ? 0.3 : 0.05, roughness: 0.65 });
+      { emissive: color, emissiveIntensity: ghost ? 0.3 : 0.1, roughness: 0.58 });
     var timberMat = M('#5d3d22', { roughness: 0.9 });
     var darkWoodMat = M('#4a2f1a', { roughness: 0.9 });
     var glowMat = M('#ffd34d', { emissive: '#e09a10', emissiveIntensity: 0.85, roughness: 0.4 });
-    var colorMat = M(deepColor(color), { emissive: color, emissiveIntensity: 0.12, roughness: 0.55 });
+    var colorMat = colorMatBasic(color, ghost);
 
     if (!ghost) {
-      // finom kontrasztgyűrű: fehér szegély + játékosszín, hogy terepen is elváljon
-      var discR = isCity ? 0.5 : 0.43;
-      var whiteDisc = new THREE.Mesh(new THREE.CylinderGeometry(discR, discR, 0.03, 28),
-        mat('#ffffff', { roughness: 0.45 }));
-      whiteDisc.position.y = 0.016; whiteDisc.receiveShadow = true; g.add(whiteDisc);
-      var colorDisc = new THREE.Mesh(new THREE.CylinderGeometry(discR - 0.045, discR - 0.045, 0.04, 28),
-        mat(deepColor(color), { emissive: color, emissiveIntensity: 0.14, roughness: 0.5 }));
-      colorDisc.position.y = 0.022; colorDisc.receiveShadow = true; g.add(colorDisc);
+      // Erős, rétegelt alap: sötét külső körvonal, vastag fehér gyűrű,
+      // belül nagy telített játékosszínű korong. Ez adja az első ránézésre
+      // is egyértelmű tulajdonosjelölést, az AoE-részletek fölötte maradnak.
+      var discR = isCity ? 0.59 : 0.53;
+      var shadowDisc = new THREE.Mesh(new THREE.CylinderGeometry(discR + 0.035, discR + 0.045, 0.035, 36),
+        mat('#17202b', { roughness: 0.8 }));
+      shadowDisc.position.set(0.035, 0.012, 0.045); shadowDisc.receiveShadow = true; g.add(shadowDisc);
+      var whiteDisc = new THREE.Mesh(new THREE.CylinderGeometry(discR, discR, 0.045, 36),
+        mat('#ffffff', { roughness: 0.38 }));
+      whiteDisc.position.y = 0.026; whiteDisc.receiveShadow = true; g.add(whiteDisc);
+      var colorDisc = new THREE.Mesh(new THREE.CylinderGeometry(discR - 0.075, discR - 0.075, 0.06, 36),
+        colorMatBasic(color, false));
+      colorDisc.position.y = 0.036; colorDisc.receiveShadow = true; g.add(colorDisc);
     }
 
     if (!isCity) {
@@ -531,6 +566,22 @@
       addWindow(g, 0.13, 0.31, 0.205, 0, timberMat, glowMat, 0.1, 0.12);
       addWindow(g, 0.235, 0.31, 0, Math.PI / 2, timberMat, glowMat, 0.1, 0.12);
       addWindow(g, -0.235, 0.31, -0.05, -Math.PI / 2, timberMat, glowMat, 0.09, 0.11);
+      // Nagy játékosszínű homlokzati zászló fehér emblémával és tetőlobogó:
+      // a tető mellett ez a második, távolról is olvasható színfolt.
+      addBox(g, 0.19, 0.25, 0.022, colorMat, 0.02, 0.31, 0.218);
+      var houseEmblem = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.024, 18),
+        M('#ffffff', { roughness: 0.35 }));
+      houseEmblem.rotation.x = Math.PI / 2;
+      houseEmblem.position.set(0.02, 0.35, 0.238); g.add(houseEmblem);
+      addBox(g, 0.19, 0.04, 0.024, M('#ffffff', { roughness: 0.35 }), 0.02, 0.215, 0.24);
+      addCyl(g, 0.013, 0.013, 0.3, 6, timberMat, -0.12, 0.82, 0);
+      var houseFlagShape = new THREE.Shape();
+      houseFlagShape.moveTo(0, 0); houseFlagShape.lineTo(0.23, -0.055); houseFlagShape.lineTo(0, -0.125); houseFlagShape.closePath();
+      var houseFlag = new THREE.Mesh(new THREE.ShapeGeometry(houseFlagShape),
+        colorMatBasic(color, ghost, THREE.DoubleSide));
+      houseFlag.position.set(-0.105, 0.965, 0);
+      houseFlag.castShadow = true;
+      g.add(houseFlag);
       if (!ghost) {
         // hordó, láda, farakás, kerítés – falusi részletek
         var barrel = addCyl(g, 0.055, 0.055, 0.13, 10, M('#7a5230'), -0.29, 0.105, 0.2);
@@ -556,11 +607,14 @@
       [[-0.27, 0.18], [0.27, 0.18]].forEach(function (p) {
         addCyl(g, 0.105, 0.12, 0.66, 12, stoneMat, p[0], 0.37, p[1]);
         addCyl(g, 0.13, 0.13, 0.05, 12, stoneMat, p[0], 0.72, p[1]);
-        var cone = shadowed(new THREE.Mesh(new THREE.ConeGeometry(0.155, 0.27, 12), roofMat));
-        cone.position.set(p[0], 0.88, p[1]); g.add(cone);
+        var coneOutline = shadowed(new THREE.Mesh(new THREE.ConeGeometry(0.19, 0.31, 12),
+          mat('#ffffff', { roughness: 0.38 })));
+        coneOutline.position.set(p[0], 0.865, p[1]); g.add(coneOutline);
+        var cone = shadowed(new THREE.Mesh(new THREE.ConeGeometry(0.165, 0.3, 12), roofMat));
+        cone.position.set(p[0], 0.895, p[1]); g.add(cone);
         var finial = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 6),
           M('#ffd34d', { emissive: '#b8860b', emissiveIntensity: 0.4, metalness: 0.5, roughness: 0.35 }));
-        finial.position.set(p[0], 1.03, p[1]); g.add(finial);
+        finial.position.set(p[0], 1.06, p[1]); g.add(finial);
         addWindow(g, p[0], 0.52, p[1] + 0.11, 0, timberMat, glowMat, 0.045, 0.09);
       });
       // oldalfalak lőrésekkel és pártázattal
@@ -598,7 +652,7 @@
       var flagShape = new THREE.Shape();
       flagShape.moveTo(0, 0); flagShape.lineTo(0.24, -0.055); flagShape.lineTo(0, -0.13); flagShape.closePath();
       var flag = new THREE.Mesh(new THREE.ShapeGeometry(flagShape),
-        M(deepColor(color), { emissive: color, emissiveIntensity: 0.15, side: THREE.DoubleSide, roughness: 0.6 }));
+        colorMatBasic(color, ghost, THREE.DoubleSide));
       flag.position.set(0.015, 1.11, -0.02);
       flag.castShadow = true;
       g.add(flag);
@@ -612,6 +666,7 @@
     return g;
   }
   function buildRoad(a, b, color) {
+    color = vividColor(color);
     var g = new THREE.Group();
     var dx = b.x - a.x, dz = b.y - a.y;
     var len = Math.hypot(dx, dz);
@@ -620,49 +675,77 @@
     inner.position.set((a.x + b.x) / 2, TOP_Y, (a.y + b.y) / 2);
     inner.rotation.y = -angle;
     g.add(inner);
-    var roadLen = len - 0.1;
-    // sötét földalap kontrasztnak, rajta döngölt földút
-    addBox(inner, roadLen + 0.03, 0.035, 0.42, mat('#4c3a26', { roughness: 1 }), 0, 0.02, 0);
-    addBox(inner, roadLen, 0.05, 0.36, mat('#75552f', { roughness: 1 }), 0, 0.035, 0);
-    // macskakövek instancinggel, soronként eltolva, színárnyalatokkal
+    var roadLen = len - 0.04;
+
+    // Az út olvashatósága rétegekből áll össze, mint egy társasjáték-bábué:
+    // sötét árnyékalap -> vastag fehér szegély -> telített játékosszínű
+    // kövezet. Így nem a vékony oldalsáv, hanem maga az úttest hordozza a
+    // tulajdonos színét, erdőn/gabonán/agyagon is követhető hálózatként.
+    addBox(inner, roadLen + 0.05, 0.045, 0.58, mat('#17202b', { roughness: 0.9 }), 0.025, 0.018, 0.035);
+    addBox(inner, roadLen + 0.03, 0.065, 0.52, mat('#ffffff', { roughness: 0.42 }), 0, 0.038, 0);
+    addBox(inner, roadLen, 0.085, 0.43, colorMatBasic(color, false), 0, 0.058, 0);
+
+    // Macskakövek a játékos színére festve, világosabb/sötétebb árnyalatokkal.
+    // A kövezet textúrája megmarad, de a színfolt már nem szürke-barna.
     var cobbles = [], rnd = seededRandom('cobble:' + a.x + ',' + a.y + ':' + b.x + ',' + b.y);
-    [-0.105, 0, 0.105].forEach(function (z, row) {
-      for (var x = -roadLen / 2 + 0.06 + (row % 2) * 0.05; x < roadLen / 2 - 0.03; x += 0.105) {
+    [-0.145, -0.05, 0.05, 0.145].forEach(function (z, row) {
+      for (var x = -roadLen / 2 + 0.055 + (row % 2) * 0.045; x < roadLen / 2 - 0.025; x += 0.095) {
         cobbles.push({
-          x: x + (rnd() - 0.5) * 0.02, y: 0.062, z: z + (rnd() - 0.5) * 0.02,
-          sx: 0.042 + rnd() * 0.012, sy: 0.02, sz: 0.04 + rnd() * 0.01, ry: rnd() * 3,
+          x: x + (rnd() - 0.5) * 0.016, y: 0.108, z: z + (rnd() - 0.5) * 0.014,
+          sx: 0.034 + rnd() * 0.009, sy: 0.018, sz: 0.032 + rnd() * 0.008, ry: rnd() * 3,
         });
       }
     });
     var cobbleMesh = instanced(new THREE.SphereGeometry(1, 9, 7),
-      mat('#9a958c', { roughness: 0.95, flatShading: true }), cobbles, false);
+      new THREE.MeshBasicMaterial({ color: '#ffffff' }), cobbles, false);
     cobbles.forEach(function (t, i) {
-      var tone = 0.52 + rnd() * 0.3;
-      cobbleMesh.setColorAt(i, new THREE.Color(tone, tone * 0.97, tone * 0.9));
+      var shade = rnd();
+      var c = shade < 0.38
+        ? new THREE.Color(mixColor(color, '#ffffff', 0.05 + rnd() * 0.13))
+        : new THREE.Color(mixColor(color, '#111827', 0.05 + rnd() * 0.24));
+      if (c.convertSRGBToLinear) c.convertSRGBToLinear();
+      cobbleMesh.setColorAt(i, c);
     });
     if (cobbleMesh.instanceColor) cobbleMesh.instanceColor.needsUpdate = true;
     inner.add(cobbleMesh);
-    // szegélykövek mindkét oldalon
+
+    // Világos középvonal-kövek: irányt adnak, de nem veszik el a szín dominanciáját.
+    var centerStones = [];
+    for (var cx = -roadLen / 2 + 0.08; cx < roadLen / 2 - 0.03; cx += 0.16) {
+      centerStones.push({ x: cx, y: 0.118, z: 0, sx: 0.04, sy: 0.015, sz: 0.024, ry: rnd() * 0.5 });
+    }
+    inner.add(instanced(new THREE.SphereGeometry(1, 9, 7),
+      colorMatBasic('#fff3cf', false), centerStones, false));
+
+    // Szegélykövek a fehér peremen, sötét kontraszttal.
     var edges = [];
-    [-0.195, 0.195].forEach(function (z) {
-      for (var x = -roadLen / 2 + 0.05; x < roadLen / 2; x += 0.14) {
-        edges.push({ x: x, y: 0.045, z: z, s: 0.75 + rnd() * 0.5, ry: rnd() * 3 });
+    [-0.235, 0.235].forEach(function (z) {
+      for (var x = -roadLen / 2 + 0.045; x < roadLen / 2; x += 0.125) {
+        edges.push({ x: x, y: 0.082, z: z, s: 0.72 + rnd() * 0.42, ry: rnd() * 3 });
       }
     });
-    inner.add(instanced(new THREE.DodecahedronGeometry(0.045),
-      mat('#6f6a61', { roughness: 1, flatShading: true }), edges, false));
-    // játékosszínű szegélysávok: tulajdonos azonnal felismerhető
-    var stripMat = mat(deepColor(color), { emissive: color, emissiveIntensity: 0.18, roughness: 0.5 });
-    addBox(inner, roadLen, 0.065, 0.06, stripMat, 0, 0.05, 0.155);
-    addBox(inner, roadLen, 0.065, 0.06, stripMat, 0, 0.05, -0.155);
-    // kis zászlócskák váltott oldalon
-    [[-0.24, 0.21], [0.24, -0.21]].forEach(function (p) {
-      addCyl(inner, 0.012, 0.014, 0.24, 6, mat('#5d3d22'), p[0], 0.14, p[1]);
+    inner.add(instanced(new THREE.DodecahedronGeometry(0.042),
+      mat('#334155', { roughness: 0.9, flatShading: true }), edges, false));
+
+    // Végpont-korongok összekötik a szakaszokat csomópontokká, ház alatt is
+    // látszik a hálózat folytonossága.
+    [-roadLen / 2, roadLen / 2].forEach(function (x) {
+      var endWhite = new THREE.Mesh(new THREE.CylinderGeometry(0.165, 0.165, 0.075, 24),
+        mat('#ffffff', { roughness: 0.42 }));
+      endWhite.position.set(x, 0.045, 0); endWhite.receiveShadow = true; inner.add(endWhite);
+      var endColor = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.125, 0.095, 24),
+        colorMatBasic(color, false));
+      endColor.position.set(x, 0.06, 0); endColor.castShadow = true; endColor.receiveShadow = true; inner.add(endColor);
+    });
+
+    // Nagyobb játékosszínű zászlócskák váltott oldalon.
+    [[-0.25, 0.3], [0.25, -0.3]].forEach(function (p) {
+      addCyl(inner, 0.013, 0.015, 0.28, 6, mat('#3f2a18'), p[0], 0.17, p[1]);
       var shape = new THREE.Shape();
-      shape.moveTo(0, 0); shape.lineTo(0.13, -0.035); shape.lineTo(0, -0.08); shape.closePath();
+      shape.moveTo(0, 0); shape.lineTo(0.17, -0.045); shape.lineTo(0, -0.105); shape.closePath();
       var flag = new THREE.Mesh(new THREE.ShapeGeometry(shape),
-        mat(deepColor(color), { emissive: color, emissiveIntensity: 0.2, side: THREE.DoubleSide, roughness: 0.6 }));
-      flag.position.set(p[0] + 0.012, 0.26, p[1]);
+        colorMatBasic(color, false, THREE.DoubleSide));
+      flag.position.set(p[0] + 0.014, 0.31, p[1]);
       flag.castShadow = true;
       inner.add(flag);
     });
