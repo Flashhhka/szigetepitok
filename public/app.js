@@ -36,7 +36,7 @@ const PHASE_LABEL = {
   discard: '🗑️ Kártyaeldobás',
   finished: '🏆 Játék vége',
 };
-const PALETTE = ['#ef4444', '#3b82f6', '#f59e0b', '#a855f7', '#22c55e', '#ec4899'];
+const PALETTE = ['#e11d2e', '#2563eb', '#f97316', '#9333ea', '#ec4899', '#0891b2'];
 const COLOR_NAMES = {
   red: '#ef4444', piros: '#ef4444', blue: '#3b82f6', 'kék': '#3b82f6', kek: '#3b82f6',
   orange: '#f97316', narancs: '#f97316', yellow: '#eab308', 'sárga': '#eab308', sarga: '#eab308',

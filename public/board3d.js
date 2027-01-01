@@ -294,12 +294,33 @@
     return group;
   }
 
+  function deepColor(color) {
+    var c = new THREE.Color(color);
+    c.multiplyScalar(0.72);
+    return '#' + c.getHexString();
+  }
+
   /* ---------- épületek ---------- */
   function buildHouse(color, isCity, ghost) {
     var g = new THREE.Group();
-    var wallMat = mat('#fff6e0', ghost ? { transparent: true, opacity: 0.75 } : null);
-    var roofMat = mat(color, ghost ? { transparent: true, opacity: 0.85, emissive: color, emissiveIntensity: 0.35 } : null);
+    var wallMat = mat('#ffffff', ghost ? { transparent: true, opacity: 0.75 } : null);
+    var roofMat = mat(deepColor(color), ghost
+      ? { transparent: true, opacity: 0.85, emissive: color, emissiveIntensity: 0.35 }
+      : { emissive: color, emissiveIntensity: 0.08, roughness: 0.5 });
     var s = isCity ? 1.5 : 1.18;
+    if (!ghost) {
+      // kontrasztos alapkorong: fehér külső gyűrű, sötét szegély, telített játékosszín
+      var discR = (isCity ? 0.52 : 0.44);
+      var whiteDisc = new THREE.Mesh(new THREE.CylinderGeometry(discR, discR, 0.035, 28),
+        mat('#ffffff', { roughness: 0.4 }));
+      whiteDisc.position.y = 0.018; whiteDisc.receiveShadow = true; g.add(whiteDisc);
+      var darkDisc = new THREE.Mesh(new THREE.CylinderGeometry(discR - 0.055, discR - 0.055, 0.045, 28),
+        mat('#1f2937', { roughness: 0.5 }));
+      darkDisc.position.y = 0.024; g.add(darkDisc);
+      var colorDisc = new THREE.Mesh(new THREE.CylinderGeometry(discR - 0.11, discR - 0.11, 0.055, 28),
+        mat(deepColor(color), { emissive: color, emissiveIntensity: 0.15, roughness: 0.45 }));
+      colorDisc.position.y = 0.03; colorDisc.receiveShadow = true; g.add(colorDisc);
+    }
     var base = shadowed(new THREE.Mesh(new THREE.BoxGeometry(0.36 * s, 0.3 * s, 0.36 * s), wallMat));
     base.position.y = 0.15 * s; g.add(base);
     var roof = shadowed(new THREE.Mesh(new THREE.ConeGeometry(0.32 * s, 0.26 * s, 4), roofMat));
@@ -335,17 +356,28 @@
     var dx = b.x - a.x, dz = b.y - a.y;
     var len = Math.hypot(dx, dz);
     var angle = Math.atan2(dz, dx);
-    var casing = shadowed(new THREE.Mesh(new THREE.BoxGeometry(len - 0.12, 0.05, 0.3), mat('#fff6e0')));
-    casing.position.set((a.x + b.x) / 2, TOP_Y + 0.025, (a.y + b.y) / 2);
+    var darkCasing = shadowed(new THREE.Mesh(new THREE.BoxGeometry(len - 0.06, 0.045, 0.42), mat('#1f2937', { roughness: 0.55 })));
+    darkCasing.position.set((a.x + b.x) / 2, TOP_Y + 0.024, (a.y + b.y) / 2);
+    darkCasing.rotation.y = -angle; g.add(darkCasing);
+    var casing = shadowed(new THREE.Mesh(new THREE.BoxGeometry(len - 0.09, 0.06, 0.36), mat('#ffffff', { roughness: 0.45 })));
+    casing.position.set((a.x + b.x) / 2, TOP_Y + 0.034, (a.y + b.y) / 2);
     casing.rotation.y = -angle; g.add(casing);
-    var road = shadowed(new THREE.Mesh(new THREE.BoxGeometry(len - 0.16, 0.08, 0.22), mat(color)));
-    road.position.set((a.x + b.x) / 2, TOP_Y + 0.045, (a.y + b.y) / 2);
+    var road = shadowed(new THREE.Mesh(new THREE.BoxGeometry(len - 0.13, 0.1, 0.27),
+      mat(deepColor(color), { emissive: color, emissiveIntensity: 0.12, roughness: 0.45 })));
+    road.position.set((a.x + b.x) / 2, TOP_Y + 0.06, (a.y + b.y) / 2);
     road.rotation.y = -angle; g.add(road);
     return g;
   }
   function buildRobber() {
     var g = new THREE.Group();
-    var cloak = shadowed(new THREE.Mesh(new THREE.ConeGeometry(0.21, 0.58, 12), mat('#232946', { flatShading: true })));
+    g.scale.setScalar(1.28);
+    // piros fénylő alapgyűrű fehér szegéllyel, hogy minden terepen észrevehető legyen
+    var whiteRing = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.03, 28), mat('#ffffff', { roughness: 0.4 }));
+    whiteRing.position.y = 0.016; g.add(whiteRing);
+    var redRing = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.29, 0.045, 28),
+      mat('#dc2626', { emissive: '#dc2626', emissiveIntensity: 0.55, roughness: 0.4 }));
+    redRing.position.y = 0.026; g.add(redRing);
+    var cloak = shadowed(new THREE.Mesh(new THREE.ConeGeometry(0.21, 0.58, 12), mat('#111827', { flatShading: true })));
     cloak.position.y = 0.29; g.add(cloak);
     var head = shadowed(new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 10), mat('#f2c49b')));
     head.position.y = 0.62; g.add(head);
