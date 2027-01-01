@@ -15,10 +15,6 @@
     {
       "binding": "DB",
       "database_name": "szigetepitok-db",
-      // A `npx wrangler d1 create szigetepitok-db` parancs által kiírt azonosítót
-      // kell ide másolni az éles telepítés előtt. Helyi fejlesztéshez ez a
-      // helyőrző is működik.
-      "database_id": "00000000-0000-0000-0000-000000000000",
       "migrations_dir": "migrations"
     }
   ],

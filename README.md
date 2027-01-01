@@ -75,27 +75,11 @@ npx wrangler login
 
 A böngészőben hagyd jóvá a Wrangler hozzáférését. Jelszót vagy API-tokent nem kell a kódba írni.
 
-### 2. D1 adatbázis létrehozása
+### 2. D1 adatbázis
 
-```bash
-npm run db:create
-```
+Nem kell kézzel létrehozni és nem kell azonosítót másolni. A `wrangler.jsonc` csak a `szigetepitok-db` nevet tartalmazza; az első éles telepítéskor a Wrangler automatikusan létrehozza és beköti az adatbázist.
 
-A parancs kiír egy `database_id` értéket. Másold be a `wrangler.jsonc` fájlban lévő helyőrző helyére:
-
-```jsonc
-"database_id": "IDE-KERÜL-A-KIÍRT-AZONOSÍTÓ"
-```
-
-### 3. Adatbázis-migráció élesben
-
-```bash
-npm run db:migrate:remote
-```
-
-Ez létrehozza a `rooms`, `players` és `rate_limits` táblákat.
-
-### 4. Telepítés
+### 3. Telepítés
 
 ```bash
 npm run deploy
@@ -148,9 +132,7 @@ Helyi fejlesztéshez a `.dev.vars.example` alapján készíthetsz `.dev.vars` f�
 3. Válaszd ki a tárhelyet.
 4. Build command: `npm run check` vagy hagyd üresen.
 5. Deploy command: `npm run deploy`. Ez minden telepítéskor először lefuttatja a még hiányzó D1-migrációkat, utána telepíti a Workert.
-6. A D1 adatbázist egyszer létre kell hozni, és a valódi `database_id` értéket be kell írni a `wrangler.jsonc` fájlba. Ezután minden `main` ágra történő feltöltés automatikusan települ.
-
-Fontos: ha a `database_id` helyőrző marad, az éles telepítés nem fog működni. Előbb létre kell hozni a D1 adatbázist, és be kell írni a valódi azonosítót.
+6. A `wrangler.jsonc` szándékosan nem tartalmaz `database_id` értéket: az első Cloudflare-telepítéskor a Wrangler automatikusan létrehozza és beköti a `szigetepitok-db` D1 adatbázist. Ezután minden `main` ágra történő feltöltés automatikusan települ.
 
 ## Üzemeltetés
 
