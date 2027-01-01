@@ -253,7 +253,7 @@ main{position:relative;z-index:1;max-width:1320px;margin:0 auto;padding:clamp(14
 
 /* SVG tábla elemek */
 .tile-hex{stroke:#0b3b4d;stroke-width:2.4;stroke-linejoin:round}
-.tile-frame{fill:none;stroke:rgba(45,212,191,.55);stroke-width:1.1;stroke-linejoin:round;pointer-events:none}
+.tile-frame{fill:none;stroke:rgba(255,255,255,.20);stroke-width:1.1;stroke-linejoin:round;pointer-events:none}
 .tile-producing .tile-hex{stroke:#fbbf24;stroke-width:3.4}
 .tile-producing{filter:drop-shadow(0 0 9px rgba(251,191,36,.95))}
 .tile-clickable{cursor:pointer}
@@ -277,17 +277,17 @@ main{position:relative;z-index:1;max-width:1320px;margin:0 auto;padding:clamp(14
 .legal-road:hover .glow-line{stroke:#fff}
 @keyframes dashmove{to{stroke-dashoffset:-24}}
 .legal-vertex{cursor:pointer}
-.legal-vertex .ghost{opacity:.82;animation:ghostpulse 1.25s ease-in-out infinite}
+.legal-vertex .ghost{opacity:.58;animation:ghostpulse 1.25s ease-in-out infinite}
 .legal-vertex .ghost-ring{
-  fill:rgba(251,191,36,.16);stroke:var(--amber2);stroke-width:2;stroke-dasharray:4 3;
+  fill:rgba(255,247,204,.10);stroke:rgba(255,247,204,.92);stroke-width:1.5;stroke-dasharray:3 3;
   animation:ghostpulse 1.25s ease-in-out infinite;
 }
 .legal-vertex:focus,.legal-road:focus,.tile-clickable:focus{outline:none}
-.legal-vertex:focus .ghost-ring{fill:rgba(251,191,36,.45);stroke:#fff}
+.legal-vertex:focus .ghost-ring{fill:rgba(255,247,204,.35);stroke:#fff}
 .legal-road:focus .glow-line{stroke:#fff}
 .tile-clickable:focus .tile-hex{stroke:#fff}
 .legal-vertex:hover .ghost{opacity:1}
-.legal-vertex:hover .ghost-ring{fill:rgba(251,191,36,.4)}
+.legal-vertex:hover .ghost-ring{fill:rgba(255,247,204,.32)}
 @keyframes ghostpulse{0%,100%{opacity:.55}50%{opacity:1}}
 
 /* ---------- kockák ---------- */

@@ -686,7 +686,7 @@ function renderBoard() {
       const dx = v.x - tile.x; const dy = v.y - tile.y;
       return f(tile.x + dx * 1.1) + ',' + f(tile.y + dy * 1.1);
     }).join(' ');
-    s += '<polygon points="' + pts + '" fill="#d9b878" opacity="0.5" stroke="rgba(217,184,120,.65)" style="stroke-width:' + f(2 * u) + '" stroke-linejoin="round"/>';
+    s += '<polygon points="' + pts + '" fill="#d9b878" opacity="0.30" stroke="rgba(217,184,120,.45)" style="stroke-width:' + f(2 * u) + '" stroke-linejoin="round"/>';
   });
 
   // mezők
@@ -744,7 +744,7 @@ function renderBoard() {
       '<line x1="' + f(a.x) + '" y1="' + f(a.y) + '" x2="' + f(c.x) + '" y2="' + f(c.y) +
       '" stroke="transparent" style="stroke-width:' + f(26 * u) + '" stroke-linecap="round"/>' +
       '<line class="glow-line" x1="' + f(a.x) + '" y1="' + f(a.y) + '" x2="' + f(c.x) + '" y2="' + f(c.y) +
-      '" style="stroke-width:' + f(8.5 * u) + ';stroke-dasharray:' + f(8 * u) + ' ' + f(6 * u) + '"/>' +
+      '" style="stroke-width:' + f(6 * u) + ';stroke-dasharray:' + f(6 * u) + ' ' + f(5 * u) + '"/>' +
       '</g>';
   });
 
@@ -778,9 +778,9 @@ function renderBoard() {
       '" tabindex="0" role="button" aria-label="' +
       (ghostType === 'city' ? 'Város fejlesztése itt' : 'Ház építése ide') + '">' +
       '<title>' + (ghostType === 'city' ? 'Ezt a házat fejlesztheted várossá' : 'Ide építhetsz házat') + '</title>' +
-      '<circle cx="' + f(v.x) + '" cy="' + f(v.y) + '" r="' + f(24 * u) + '" fill="transparent"/>' +
-      '<circle class="ghost-ring" cx="' + f(v.x) + '" cy="' + f(v.y) + '" r="' + f(17 * u) + '" style="stroke-width:' + f(2.2 * u) + ';stroke-dasharray:' + f(5 * u) + ' ' + f(4 * u) + '"/>' +
-      '<g class="ghost">' + buildingSvg(v.x, v.y, myColor, ghostType, u, true) + '</g>' +
+      '<circle cx="' + f(v.x) + '" cy="' + f(v.y) + '" r="' + f(22 * u) + '" fill="transparent"/>' +
+      '<circle class="ghost-ring" cx="' + f(v.x) + '" cy="' + f(v.y) + '" r="' + f(9.5 * u) + '" style="stroke-width:' + f(1.5 * u) + ';stroke-dasharray:' + f(3.2 * u) + ' ' + f(2.6 * u) + '"/>' +
+      '<g class="ghost" transform="translate(' + f(v.x) + ' ' + f(v.y) + ') scale(0.62) translate(' + f(-v.x) + ' ' + f(-v.y) + ')">' + buildingSvg(v.x, v.y, myColor, ghostType, u, true) + '</g>' +
       '</g>';
   });
 
