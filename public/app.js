@@ -124,6 +124,96 @@ let discardSelection = {};
 let discardForVersion = null;
 let devChoice = null; // { cardId, mode, picks }
 let tradeSelection = { giveResource:'wood', giveCount:1, wantResource:'ore', wantCount:1, bankGive:'wood', bankWant:'ore' };
+let sideTab = 'trade';             // dev | trade | log
+let soundSeenLogIds = null;        // null = még nem inicializált (első állapot nem szól)
+let soundPrevTurnId = null;
+let soundPrevOfferKey = null;
+let soundPrevPhase = null;
+
+function playSound(name, delayMs) {
+  if (!window.GameSound) return;
+  if (delayMs) setTimeout(() => window.GameSound.play(name), delayMs);
+  else window.GameSound.play(name);
+}
+function setSideTab(tab) {
+  sideTab = tab;
+  document.querySelectorAll('[data-side-tab]').forEach((btn) => {
+    const active = btn.getAttribute('data-side-tab') === tab;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-selected', active ? 'true' : 'false');
+  });
+  document.querySelectorAll('[data-side-panel]').forEach((panel) => {
+    panel.hidden = panel.getAttribute('data-side-panel') !== tab;
+  });
+}
+/* Eseményhangok az állapotváltozásból: új naplóbejegyzések + kör-/ajánlatváltás.
+   Így a botok lépései is hallhatók, minden esemény pontosan egyszer szól. */
+function soundForLogText(text) {
+  const t = String(text || '');
+  if (/megnyerte a játékot/.test(t)) return 'victory';
+  if (/Legnagyobb lovagi hatalom|Leghosszabb út kártyát/.test(t)) return 'award';
+  if (/várossá fejlesztette/.test(t)) return 'city';
+  if (/házat (rakott le|épített)/.test(t)) return 'house';
+  if (/utat (rakott le|épített)/.test(t)) return 'road';
+  if (/dobott:/.test(t)) return 'dice';
+  if (/^Termelés:/.test(t)) return 'production';
+  if (/Senki nem kapott/.test(t)) return 'noProduction';
+  if (/Hetes!/.test(t)) return 'robber';
+  if (/áthelyezte a rablót|ellopott/.test(t)) return 'robber';
+  if (/eldobott \d+ nyersanyagkártyát/.test(t)) return 'discard';
+  if (/elfogadta .* ajánlatát/.test(t)) return 'accept';
+  if (/elutasította az ajánlatot/.test(t)) return 'decline';
+  if (/bankkal cserélt/.test(t)) return 'bank';
+  if (/fejlesztési kártyát vásárolt/.test(t)) return 'devBuy';
+  if (/kijátszotta a .* kártyát/.test(t)) return 'devPlay';
+  if (/kezdő nyersanyagot kapott/.test(t)) return 'production';
+  return null;
+}
+function handleStateSounds(prevState, newState) {
+  const log = Array.isArray(newState.log) ? newState.log : [];
+  if (soundSeenLogIds === null || !prevState || prevState.code !== newState.code) {
+    soundSeenLogIds = new Set(log.map((e) => String(e.id)));
+    soundPrevTurnId = null;
+    soundPrevOfferKey = null;
+    soundPrevPhase = newState.phase;
+    return;
+  }
+  const sounds = [];
+  log.forEach((entry) => {
+    const id = String(entry.id);
+    if (soundSeenLogIds.has(id)) return;
+    soundSeenLogIds.add(id);
+    const name = soundForLogText(entry.text);
+    if (name && !sounds.includes(name)) sounds.push(name);
+  });
+  // Körváltás (saját kör jellegzetesebb)
+  const turnId = (() => {
+    const keep = state;
+    state = newState;
+    const id = turnPlayerId();
+    state = keep;
+    return id;
+  })();
+  const inPlay = ['setup', 'roll', 'main', 'robber', 'discard'].includes(newState.phase);
+  if (inPlay && soundPrevTurnId != null && !sameId(turnId, soundPrevTurnId)
+      && !sounds.includes('victory')) {
+    sounds.push(sameId(turnId, newState.viewerPlayerId) ? 'turnMine' : 'turnOther');
+  }
+  soundPrevTurnId = turnId;
+  // Új ajánlat érkezése más játékostól
+  const offer = newState.tradeOffer;
+  const offerKey = offer ? [offer.fromPlayerId, offer.give && offer.give.resource,
+    offer.give && offer.give.count, offer.want && offer.want.resource,
+    offer.want && offer.want.count].join('|') : null;
+  if (offerKey && offerKey !== soundPrevOfferKey
+      && !sameId(offer.fromPlayerId, newState.viewerPlayerId)) {
+    if (!sounds.includes('offer')) sounds.push('offer');
+    setSideTab('trade');
+  }
+  soundPrevOfferKey = offerKey;
+  soundPrevPhase = newState.phase;
+  sounds.slice(0, 3).forEach((name, i) => playSound(name, i * 160));
+}
 
 const $ = (id) => document.getElementById(id);
 
@@ -140,6 +230,7 @@ function clampInt(v, min, max, fallback) {
   return Math.min(max, Math.max(min, n));
 }
 function toast(message, type) {
+  if (type === 'error') playSound('error');
   const wrap = $('toastWrap');
   const node = document.createElement('div');
   node.className = 'toast' + (type ? ' ' + type : '');
@@ -201,6 +292,9 @@ function clearSession() {
   buildMode = null;
   lastDiceKey = null;
   winnerShownKey = null;
+  soundSeenLogIds = null;
+  soundPrevTurnId = null;
+  soundPrevOfferKey = null;
   if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
   if (botTimer) { clearTimeout(botTimer); botTimer = null; }
   botPlannedFor = null;
@@ -1384,23 +1478,29 @@ function renderHand() {
   const total = RES_ORDER.reduce((s, k) => s + res[k], 0);
   $('handCount').textContent = total + ' db';
   $('hand').innerHTML = RES_ORDER.map((k) =>
-    '<div class="hand-res ' + k + (res[k] === 0 ? ' zero' : '') + '">' +
-      '<div class="hicon">' + RESOURCES[k].icon + '</div>' +
-      '<div class="hcount">' + res[k] + '</div>' +
-      '<div class="hname">' + RESOURCES[k].name + '</div>' +
+    '<div class="hand-res ' + k + (res[k] === 0 ? ' zero' : '') + '" title="' +
+      escapeHtml(RESOURCES[k].name) + ': ' + res[k] + ' db" aria-label="' +
+      escapeHtml(RESOURCES[k].name) + ': ' + res[k] + ' darab">' +
+      '<span class="hicon" aria-hidden="true">' + RESOURCES[k].icon + '</span>' +
+      '<span class="hcount">' + res[k] + '</span>' +
     '</div>').join('');
   $('costHelper').innerHTML = ['road', 'house', 'city', 'devCard'].map((mode) => {
     const cost = COSTS[mode];
     const ready = canAfford(cost, res);
+    const label = mode === 'devCard' ? 'Fejlesztési kártya' : BUILD_LABEL[mode];
+    const icon = mode === 'devCard' ? '🃏' : BUILD_ICON[mode];
     const parts = Object.keys(cost).map((k) => {
       const ok = res[k] >= cost[k];
-      return '<span class="cost-part ' + (ok ? 'ok' : 'missing') + '">' +
-        RESOURCES[k].icon + ' ' + res[k] + '/' + cost[k] + ' ' + RESOURCES[k].name + '</span>';
+      return '<span class="cost-part ' + (ok ? 'ok' : 'missing') + '" title="' +
+        escapeHtml(RESOURCES[k].name) + ': ' + res[k] + '/' + cost[k] + '">' +
+        RESOURCES[k].icon + '<b>' + res[k] + '/' + cost[k] + '</b></span>';
     }).join('');
-    return '<div class="cost-row"><span class="cost-name">' + (mode === 'devCard' ? '🃏 Fejlesztési kártya' : BUILD_ICON[mode] + ' ' + BUILD_LABEL[mode]) + '</span>' +
+    return '<div class="cost-row' + (ready ? ' ready' : '') + '" title="' + escapeHtml(label) +
+      (ready ? ' – megvan hozzá minden' : ' – még hiányzik hozzá') + '">' +
+      '<span class="cost-name" aria-hidden="true">' + icon + '</span>' +
       '<span class="cost-parts">' + parts + '</span>' +
-      '<span class="cost-state ' + (ready ? 'ready' : 'notready') + '">' +
-      (ready ? '✔ megvan' : 'hiányzik') + '</span></div>';
+      '<span class="cost-state ' + (ready ? 'ready' : 'notready') + '" aria-hidden="true">' +
+      (ready ? '✔' : '·') + '</span></div>';
   }).join('');
 }
 
@@ -1462,15 +1562,15 @@ function resourceChip(side, key, selected, count, disabledReason) {
   return '<button class="resource-chip resource-' + key + (selected ? ' selected' : '') +
     '" type="button" data-trade-side="' + side + '" data-resource="' + key + '"' +
     (disabledReason ? ' disabled title="' + escapeHtml(disabledReason) + '"' : '') +
-    ' aria-pressed="' + (selected ? 'true' : 'false') + '">' +
+    ' aria-pressed="' + (selected ? 'true' : 'false') + '" title="' +
+    escapeHtml(r.name) + ' (neked: ' + count + ')" aria-label="' + escapeHtml(r.name) + '">' +
     '<span class="resource-chip-icon" aria-hidden="true">' + r.icon + '</span>' +
-    '<span class="resource-chip-name">' + escapeHtml(r.name) + '</span>' +
-    '<span class="resource-chip-count">neked: ' + count + '</span></button>';
+    '<span class="resource-chip-count">' + count + '</span></button>';
 }
 function stepper(side, value, min, max) {
   return '<div class="trade-stepper" aria-label="Mennyiség">' +
     '<button type="button" data-trade-step="' + side + ':-1"' + (value <= min ? ' disabled' : '') + ' aria-label="Kevesebb">−</button>' +
-    '<strong>' + value + ' db</strong>' +
+    '<strong>' + value + '</strong>' +
     '<button type="button" data-trade-step="' + side + ':1"' + (value >= max ? ' disabled' : '') + ' aria-label="Több">+</button></div>';
 }
 function tradeSideHtml(side, title, subtitle, selected, amount, res, maxAmount) {
@@ -1490,6 +1590,8 @@ function bankChip(side, key, selected, count) {
 function renderTrade() {
   const res = myResources();
   const offer = normalizeOffer();
+  const badge = $('tradeTabBadge');
+  if (badge) badge.hidden = !(offer && !sameId(offer.fromId, viewerId()));
   const box = $('tradeOfferBox');
   if (offer && offer.giveResource && offer.wantResource) {
     const mine = sameId(offer.fromId, viewerId());
@@ -1546,7 +1648,7 @@ function updateTradeButtons() {
   else if ((res[tradeSelection.giveResource] || 0) < tradeSelection.giveCount) createReason = 'Nincs ennyi ' + RESOURCES[tradeSelection.giveResource].name + ' kártyád.';
 
   $('tradeCreateBox').innerHTML =
-    '<div class="trade-builder-title"><strong>Ajánlat a többieknek</strong><span>Válassz bal oldalt, mit adsz, jobb oldalt, mit kérsz.</span></div>' +
+    '<div class="trade-builder-title"><strong>Ajánlat a többieknek</strong></div>' +
     '<div class="trade-columns">' +
       tradeSideHtml('give', 'Ezt adom', 'a kezedből', tradeSelection.giveResource, tradeSelection.giveCount, res,
         Math.max(1, res[tradeSelection.giveResource] || 0)) +
@@ -1589,6 +1691,11 @@ function updateTradeButtons() {
 function renderDevCards() {
   const me = viewer();
   const cards = (me && me.devCards) || [];
+  const badge = $('devTabBadge');
+  if (badge) {
+    badge.hidden = cards.length === 0;
+    badge.textContent = cards.length;
+  }
   const playable = new Set(((state.legal && state.legal.playableDevCardIds) || []).map(String));
   $('devDeckNote').textContent = 'Pakli: ' + (state.devDeckCount ?? 0) + ' lap';
   const canBuy = !!(state.legal && state.legal.canBuyDevCard) && !actionInFlight;
@@ -1763,6 +1870,8 @@ function setConn(text, bad) {
 function applyState(newState, opts) {
   if (!newState) return;
   const options = opts || {};
+  const prevState = state;
+  handleStateSounds(prevState, newState);
   state = newState;
   if (session) {
     session.code = newState.code || session.code;
@@ -1855,7 +1964,22 @@ function botStepNeeded() {
         text: '🤖 ' + pendingBots[0].name + ' mérlegeli az ajánlatot…',
       };
     }
-    return null; // ember válaszára várunk, a soron lévő bot nem léphet tovább
+    // Ember válaszára várunk: a bot ajánlata 20 mp után lejár a szerveren,
+    // ezért időzítve újra hívjuk a botStep-et, hogy a kör ne akadjon el.
+    const offerer = playerById(offer.fromId);
+    const current = playerById(turnPlayerId());
+    if (offerer && offerer.isBot && current && current.isBot && state.phase === 'main') {
+      const createdMs = Date.parse((offer.raw && offer.raw.createdAt) || '');
+      const remaining = Number.isFinite(createdMs)
+        ? Math.max(800, createdMs + 20000 - Date.now()) : 20000;
+      return {
+        playerId: offerer.id,
+        reason: 'tradeExpire',
+        delayMs: remaining,
+        text: '🤖 ' + offerer.name + ' ajánlatára várunk… (20 mp után lejár)',
+      };
+    }
+    return null;
   }
 
   const current = playerById(turnPlayerId());
@@ -2357,6 +2481,46 @@ function bindEvents() {
     else if (kind === 'decline') sendAction({ type: 'respondTrade', accept: false });
     else if (kind === 'cancel') sendAction({ type: 'cancelTrade' });
   });
+
+  // oldalsáv fülek
+  document.querySelectorAll('[data-side-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => setSideTab(btn.getAttribute('data-side-tab')));
+  });
+  setSideTab(sideTab);
+
+  // hang: némítás + hangerő
+  const muteBtn = $('soundMuteBtn');
+  const volBtn = $('soundVolBtn');
+  const popover = $('soundPopover');
+  const syncSoundUi = () => {
+    if (!window.GameSound) return;
+    const s = window.GameSound.settings();
+    muteBtn.textContent = s.muted ? '🔇' : '🔊';
+    muteBtn.setAttribute('aria-label', s.muted ? 'Hang bekapcsolása' : 'Hang némítása');
+    muteBtn.classList.toggle('muted', s.muted);
+    $('musicVol').value = Math.round(s.music * 100);
+    $('sfxVol').value = Math.round(s.sfx * 100);
+  };
+  muteBtn.addEventListener('click', () => {
+    if (!window.GameSound) return;
+    window.GameSound.setMuted(!window.GameSound.isMuted());
+    syncSoundUi();
+    if (!window.GameSound.isMuted()) playSound('accept');
+  });
+  volBtn.addEventListener('click', () => { popover.hidden = !popover.hidden; });
+  document.addEventListener('pointerdown', (e) => {
+    if (!popover.hidden && !e.target.closest('#soundPopover') && !e.target.closest('#soundVolBtn')) {
+      popover.hidden = true;
+    }
+  });
+  $('musicVol').addEventListener('input', (e) => {
+    if (window.GameSound) window.GameSound.setMusicVolume(Number(e.target.value) / 100);
+  });
+  $('sfxVol').addEventListener('input', (e) => {
+    if (window.GameSound) window.GameSound.setSfxVolume(Number(e.target.value) / 100);
+  });
+  $('sfxVol').addEventListener('change', () => playSound('offer'));
+  syncSoundUi();
 
   // modalok
   const openRules = () => { $('rulesModal').hidden = false; };

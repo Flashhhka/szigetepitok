@@ -7,7 +7,7 @@
 <title>Szigetépítők</title>
 <meta name="description" content="Szigetépítők – online társasjáték barátokkal vagy botok ellen.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="styles.css?v=12">
+<link rel="stylesheet" href="styles.css?v=13">
 </head>
 <body>
 <div class="sea-glow" aria-hidden="true"></div>
@@ -181,6 +181,12 @@
             <span class="zoom-level" id="zoomLevel" aria-live="polite">100%</span>
             <button class="map-control-btn" id="zoomOutBtn" type="button" aria-label="Térkép kicsinyítése">−</button>
             <button class="map-control-btn map-reset-btn" id="zoomResetBtn" type="button" aria-label="Térkép nézetének visszaállítása" title="Nézet visszaállítása">⌂</button>
+            <button class="map-control-btn" id="soundMuteBtn" type="button" aria-label="Hang némítása" title="Hang ki/be">🔊</button>
+            <button class="map-control-btn sound-vol-btn" id="soundVolBtn" type="button" aria-label="Hangerő beállítása" title="Zene és effekt hangerő">🎚️</button>
+          </div>
+          <div class="sound-popover" id="soundPopover" hidden>
+            <label>🎵 Zene <input type="range" id="musicVol" min="0" max="100" step="5" aria-label="Zene hangereje"></label>
+            <label>🔔 Effektek <input type="range" id="sfxVol" min="0" max="100" step="5" aria-label="Effektek hangereje"></label>
           </div>
           <div class="map-hint" aria-hidden="true">Görgő / pinch: zoom · húzás: mozgatás</div>
           <div class="board-legend" aria-hidden="true">
@@ -191,34 +197,46 @@
       </div>
 
       <aside class="side-col">
-        <div class="card hand-card">
-          <h2 class="section-title">🃏 A kezed <span class="count-pill" id="handCount"></span></h2>
-          <div class="hand" id="hand"></div>
-          <div class="cost-helper" id="costHelper"></div>
-        </div>
-
-
-        <div class="card dev-card" id="devCard">
-          <div class="trade-head">
-            <h2 class="section-title">🃏 Fejlesztési kártyák</h2>
-            <span class="trade-head-note" id="devDeckNote"></span>
+        <div class="card side-panel">
+          <div class="hand-strip">
+            <div class="hand-strip-head">
+              <h2 class="section-title">🃏 A kezed</h2>
+              <span class="count-pill" id="handCount"></span>
+            </div>
+            <div class="hand" id="hand"></div>
+            <div class="cost-helper" id="costHelper"></div>
           </div>
-          <div id="devCardsBox"></div>
-        </div>
 
-        <div class="card trade-card" id="tradeCard">
-          <div class="trade-head">
-            <h2 class="section-title">Kereskedelem</h2>
-            <span class="trade-head-note">Játékosokkal vagy a bankkal</span>
-          </div>
           <div id="tradeOfferBox"></div>
-          <div id="tradeCreateBox" class="trade-builder"></div>
-          <div id="bankBox" class="bank-builder"></div>
-        </div>
 
-        <div class="card log-card">
-          <h2 class="section-title">📰 Eseménynapló</h2>
-          <ol class="log" id="logList" aria-live="polite"></ol>
+          <div class="side-tabs" role="tablist" aria-label="Oldalsáv fülek">
+            <button class="side-tab" type="button" role="tab" data-side-tab="dev" aria-selected="false">
+              🃏 Kártyák <span class="tab-badge" id="devTabBadge" hidden></span>
+            </button>
+            <button class="side-tab active" type="button" role="tab" data-side-tab="trade" aria-selected="true">
+              🤝 Kereskedelem <span class="tab-badge alert" id="tradeTabBadge" hidden>!</span>
+            </button>
+            <button class="side-tab" type="button" role="tab" data-side-tab="log" aria-selected="false">
+              📰 Napló
+            </button>
+          </div>
+
+          <div class="side-tab-panel" data-side-panel="dev" hidden>
+            <div class="trade-head">
+              <h2 class="section-title">Fejlesztési kártyák</h2>
+              <span class="trade-head-note" id="devDeckNote"></span>
+            </div>
+            <div id="devCardsBox"></div>
+          </div>
+
+          <div class="side-tab-panel" data-side-panel="trade">
+            <div id="tradeCreateBox" class="trade-builder"></div>
+            <div id="bankBox" class="bank-builder"></div>
+          </div>
+
+          <div class="side-tab-panel" data-side-panel="log" hidden>
+            <ol class="log" id="logList" aria-live="polite"></ol>
+          </div>
         </div>
       </aside>
     </div>
@@ -310,7 +328,8 @@
 </footer>
 
 <script src="vendor/three.min.js"></script>
-<script src="board3d.js?v=12"></script>
-<script src="app.js?v=12"></script>
+<script src="board3d.js?v=13"></script>
+<script src="sound.js?v=13"></script>
+<script src="app.js?v=13"></script>
 </body>
 </html>

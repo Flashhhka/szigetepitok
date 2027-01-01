@@ -273,6 +273,40 @@ test('kereskedelem: ajánlat, elutasítás, elfogadás, bank 4:1', () => {
   );
 });
 
+test('bot ajánlata emberi válasz nélkül lejár, a kör nem akad el', () => {
+  let state = createGame({
+    code: 'SOLO2', hostId: 'host', hostName: 'Zsolt', solo: true, now: NOW, rng: seededRng(11), idGen,
+  });
+  state = completeSetup(state);
+  const bot = state.players[1];
+  const otherBots = state.players.slice(2);
+  state.phase = 'main';
+  state.currentPlayerId = bot.id;
+  bot.resources = { wood: 2, clay: 0, grain: 0, wool: 0, ore: 0 };
+  state.tradeOffer = {
+    id: 'offer-1',
+    fromPlayerId: bot.id,
+    giveResource: 'wood', giveCount: 2,
+    wantResource: 'ore', wantCount: 1,
+    responses: {
+      host: 'pending',
+      [otherBots[0].id]: 'rejected',
+      [otherBots[1].id]: 'rejected',
+    },
+    createdAt: new Date(NOW).toISOString(),
+  };
+  // Friss ajánlatnál még várunk az emberi válaszra.
+  assert.throws(
+    () => applyAction(state, 'host', { type: 'botStep' }, { now: NOW + 5000, idGen }),
+    /válaszra várunk/,
+  );
+  // 20 mp után az ajánlat lejár, és a bot folytatja/lezárja a körét.
+  state = applyAction(state, 'host', { type: 'botStep' }, { now: NOW + 21000, idGen });
+  assert.equal(state.tradeOffer, null);
+  assert.notEqual(state.currentPlayerId, bot.id);
+  assert.ok(state.log.some((e) => /ajánlata válasz nélkül lejárt/.test(e.text)));
+});
+
 test('leghosszabb út: 5 út +2 pont, ellenfél háza megszakítja', () => {
   let state = completeSetup(twoPlayerGame(23));
   // 5 hosszú lánc keresése a táblán

@@ -1522,9 +1522,23 @@ function doBotStep(state, actorId, now, rng, idGen) {
       state.botThinking = { playerId: pendingBot.id, text };
       return;
     }
-    // Ha emberre várunk és a soron lévő bot az ajánlattevő, nem léphet tovább.
+    // Ha emberre várunk és a soron lévő bot az ajánlattevő, rövid ideig várunk
+    // a válaszra, de az ajánlat 20 másodperc után lejár, hogy a bot köre
+    // ne akadjon el végtelenül egy meg nem érkező emberi válasz miatt.
     if (playerById(state, state.currentPlayerId)?.isBot) {
-      fail('A bot kereskedelmi ajánlatára még válaszra várunk.', 409);
+      const createdMs = Date.parse(state.tradeOffer.createdAt || '');
+      const allRejected = Object.values(state.tradeOffer.responses || {})
+        .every((r) => r === 'rejected');
+      if (allRejected || (Number.isFinite(createdMs) && now - createdMs >= 20000)) {
+        const offerer = playerById(state, state.tradeOffer.fromPlayerId);
+        state.tradeOffer = null;
+        addLog(state, allRejected
+          ? 'Mindenki elutasította az ajánlatot.'
+          : `${offerer ? offerer.name : 'A bot'} ajánlata válasz nélkül lejárt.`, now);
+        // fallthrough: a soron lévő bot folytatja a körét
+      } else {
+        fail('A bot kereskedelmi ajánlatára még válaszra várunk.', 409);
+      }
     }
   }
 
