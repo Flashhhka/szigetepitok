@@ -1150,3 +1150,21 @@ body:has(#gameView:not([hidden])) main{padding-top:10px}
   .player-avatar{width:34px;height:34px}
   #boardSvg{height:clamp(370px,calc(100dvh - 438px),540px)}
 }
+
+/* v10 prezentációs irány: türkiz tenger, fehér jobb panel */
+body{background:radial-gradient(1200px 620px at 50% -14%,rgba(64,205,230,.45),transparent 62%),linear-gradient(180deg,#0a6d96 0%,#075a84 48%,#043d63 100%)}
+.board-frame{background:linear-gradient(180deg,#25b9d6,#0783b0);border-color:rgba(255,255,255,.55)}
+.card{background:linear-gradient(180deg,#ffffff,#f4f8f7);border-color:#d7e5e2}
+.hand{display:grid;grid-template-columns:1fr;gap:6px}
+.hand-res{display:flex;align-items:center;gap:10px;padding:7px 12px;text-align:left}
+.hand-res .hicon{font-size:1.25rem}
+.hand-res .hname{order:2;font-size:.95rem;font-weight:800;color:var(--ink)}
+.hand-res .hcount{order:3;margin-left:auto;font-size:1.05rem;background:#22a35a;color:#fff;border-radius:8px;min-width:34px;text-align:center;padding:2px 8px}
+.hand-res.zero .hcount{background:#9db4b8}
+.cost-helper{margin-top:10px}
+.action-dock{background:linear-gradient(180deg,rgba(255,255,255,.14),transparent 38%),linear-gradient(180deg,rgba(8,74,104,.97),rgba(4,48,74,.98))}
+.dock-roll{background:linear-gradient(180deg,#57d93d,#22a80f)!important;color:#fff!important}
+@media (max-width:560px){.hand{grid-template-columns:1fr 1fr}.hand-res{padding:6px 9px}}
+
+#boardSvg{height:clamp(500px,calc(100dvh - 318px),900px)}
+@media (max-width:560px){#boardSvg{height:clamp(360px,calc(100dvh - 452px),540px)}}
