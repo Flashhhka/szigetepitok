@@ -169,6 +169,42 @@ function soundForLogText(text) {
   if (/kezdő nyersanyagot kapott/.test(t)) return 'production';
   return null;
 }
+/* Killfeed: termelés és fontos események a tábla bal felső sarkában. */
+function pushKillfeed(html, color) {
+  const feed = document.getElementById('killfeed');
+  if (!feed) return;
+  const node = document.createElement('div');
+  node.className = 'killfeed-item';
+  if (color) node.style.borderLeftColor = color;
+  node.innerHTML = html;
+  feed.appendChild(node);
+  while (feed.children.length > 5) feed.removeChild(feed.firstChild);
+  requestAnimationFrame(() => node.classList.add('show'));
+  setTimeout(() => {
+    node.classList.add('leaving');
+    setTimeout(() => node.remove(), 450);
+  }, 4200);
+}
+function killfeedForEntry(entry, newState) {
+  const meta = entry.meta;
+  if (meta && meta.kind === 'production' && Array.isArray(meta.gains)) {
+    meta.gains.forEach((g, i) => {
+      const player = (newState.players || []).find((p) => sameId(p.id, g.playerId));
+      const color = player ? playerColor(player) : '#f2c35c';
+      const parts = RES_ORDER.filter((r) => g.resources && g.resources[r])
+        .map((r) => '+' + g.resources[r] + ' ' + RESOURCES[r].icon).join(' ');
+      if (!parts) return;
+      setTimeout(() => pushKillfeed(
+        '<strong style="color:' + color + '">' + escapeHtml(g.name) + '</strong> ' + parts, color), i * 140);
+    });
+    return;
+  }
+  const t = String(entry.text || '');
+  let m = t.match(/^(.+?) várossá fejlesztette/);
+  if (m) { pushKillfeed('🏰 <strong>' + escapeHtml(m[1]) + '</strong> várost épített'); return; }
+  m = t.match(/^(.+?) ellopott egy nyersanyagot (.+?) játékostól/);
+  if (m) pushKillfeed('🦹 <strong>' + escapeHtml(m[1]) + '</strong> lopott tőle: ' + escapeHtml(m[2]));
+}
 function handleStateSounds(prevState, newState) {
   const log = Array.isArray(newState.log) ? newState.log : [];
   if (soundSeenLogIds === null || !prevState || prevState.code !== newState.code) {
@@ -183,6 +219,7 @@ function handleStateSounds(prevState, newState) {
     const id = String(entry.id);
     if (soundSeenLogIds.has(id)) return;
     soundSeenLogIds.add(id);
+    killfeedForEntry(entry, newState);
     const name = soundForLogText(entry.text);
     if (name && !sounds.includes(name)) sounds.push(name);
   });

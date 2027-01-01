@@ -1300,3 +1300,22 @@ body{background:radial-gradient(1200px 620px at 50% -14%,rgba(64,205,230,.45),tr
 .side-panel .cost-parts{gap:5px}
 .side-panel .cost-part b{font-size:.72rem}
 .side-panel .cost-name{font-size:.92rem}
+
+/* killfeed a tábla bal felső sarkában */
+.killfeed{
+  position:absolute;z-index:6;top:52px;left:12px;display:grid;gap:6px;
+  pointer-events:none;max-width:min(320px,72%);
+}
+.killfeed-item{
+  padding:7px 12px;border-radius:10px;border-left:4px solid #f2c35c;
+  background:rgba(4,28,44,.82);color:#fff7df;font-size:.92rem;font-weight:700;
+  box-shadow:0 10px 24px rgba(2,18,28,.4);backdrop-filter:blur(8px);
+  opacity:0;transform:translateX(-14px);transition:opacity .35s ease,transform .35s ease;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.killfeed-item.show{opacity:1;transform:none}
+.killfeed-item.leaving{opacity:0;transform:translateY(-6px)}
+@media (max-width:560px){
+  .killfeed{top:10px;left:8px;max-width:78%}
+  .killfeed-item{font-size:.82rem;padding:6px 10px}
+}

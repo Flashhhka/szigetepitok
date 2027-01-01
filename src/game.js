@@ -227,8 +227,10 @@ function nextColor(state) {
   return PLAYER_COLORS.find((c) => !used.has(c)) || PLAYER_COLORS[state.players.length % 4];
 }
 
-function addLog(state, text, now) {
-  state.log.push({ id: state.nextLogId++, at: new Date(now).toISOString(), text });
+function addLog(state, text, now, meta) {
+  const entry = { id: state.nextLogId++, at: new Date(now).toISOString(), text };
+  if (meta) entry.meta = meta;
+  state.log.push(entry);
   if (state.log.length > 200) state.log = state.log.slice(-200);
 }
 
@@ -840,14 +842,25 @@ function doRoll(state, actorId, now, rng) {
       const amount = building.type === 'city' ? 2 : 1;
       const owner = playerById(state, building.playerId);
       owner.resources[tile.resource] += amount;
-      gains.set(owner.id, (gains.get(owner.id) || 0) + amount);
+      if (!gains.has(owner.id)) gains.set(owner.id, {});
+      const perRes = gains.get(owner.id);
+      perRes[tile.resource] = (perRes[tile.resource] || 0) + amount;
     }
   }
   if (gains.size === 0) {
     addLog(state, 'Senki nem kapott nyersanyagot.', now);
   } else {
-    const parts = [...gains.entries()].map(([id, n]) => `${playerById(state, id).name} +${n}`);
-    addLog(state, `Termelés: ${parts.join(', ')}.`, now);
+    const parts = [...gains.entries()].map(([id, perRes]) => {
+      const n = Object.values(perRes).reduce((a, b) => a + b, 0);
+      return `${playerById(state, id).name} +${n}`;
+    });
+    const meta = {
+      kind: 'production',
+      gains: [...gains.entries()].map(([id, perRes]) => ({
+        playerId: id, name: playerById(state, id).name, resources: perRes,
+      })),
+    };
+    addLog(state, `Termelés: ${parts.join(', ')}.`, now, meta);
   }
   state.phase = 'main';
 }
