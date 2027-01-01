@@ -94,6 +94,7 @@ let lastBotAt = 0;
 let lastDiceKey = null;
 let winnerShownKey = null;
 let pendingRobberTileId = null;
+let tradeSelection = { giveResource:'wood', giveCount:1, wantResource:'ore', wantCount:1, bankGive:'wood', bankWant:'ore' };
 
 const $ = (id) => document.getElementById(id);
 
@@ -464,7 +465,7 @@ function seededRandom(seedText) {
 }
 function f(n) { return Math.round(n * 100) / 100; }
 
-const BOARD_PROJ_Y = 0.84;
+const BOARD_PROJ_Y = 0.9;
 let boardCamera = { scale: 1, x: 0, y: 0 };
 let boardViewBox = { minX: -5, minY: -5, w: 10, h: 10 };
 let suppressBoardClickUntil = 0;
@@ -552,7 +553,6 @@ function bindBoardCamera() {
   svg.addEventListener('pointerdown', (e) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    try { svg.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
     moved = false;
     if (pointers.size === 1) {
       dragStart = {
@@ -572,6 +572,7 @@ function bindBoardCamera() {
       };
       dragStart = null;
       moved = true;
+      pointers.forEach((_, id) => { try { svg.setPointerCapture(id); } catch (err) { /* ignore */ } });
     }
   });
 
@@ -598,7 +599,10 @@ function bindBoardCamera() {
     if (pointers.size === 1 && dragStart) {
       const dxClient = e.clientX - dragStart.clientX;
       const dyClient = e.clientY - dragStart.clientY;
-      if (Math.hypot(dxClient, dyClient) > 6) moved = true;
+      if (Math.hypot(dxClient, dyClient) > 7) {
+        if (!moved) { try { svg.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ } }
+        moved = true;
+      }
       if (!moved) return;
       const point = clientToBoardPoint(svg, e.clientX, e.clientY);
       boardCamera.x = dragStart.camera.x + (point.x - dragStart.point.x);
@@ -611,8 +615,19 @@ function bindBoardCamera() {
 
   const finishPointer = (e) => {
     if (!pointers.has(e.pointerId)) return;
+    const wasTap = !moved && pointers.size === 1 && e.type === 'pointerup';
     pointers.delete(e.pointerId);
-    if (moved) suppressBoardClickUntil = Date.now() + 420;
+    if (wasTap) {
+      // A koppintást itt kezeljük, nem várunk a click eseményre: így a pointer
+      // capture / böngészős retargeting sem tudja elnyelni a házválasztást.
+      suppressBoardClickUntil = Date.now() + 650;
+      let node = e.target && e.target.closest ? e.target.closest('[data-kind]') : null;
+      if (!node && document.elementFromPoint) {
+        const hit = document.elementFromPoint(e.clientX, e.clientY);
+        node = hit && hit.closest ? hit.closest('[data-kind]') : null;
+      }
+      if (node) handleBoardNode(node);
+    } else if (moved) suppressBoardClickUntil = Date.now() + 420;
     if (pointers.size === 0) {
       dragStart = null;
       pinchStart = null;
@@ -764,10 +779,10 @@ function tileDecor(tile, u) {
       [-31, -22, 1.08], [-14, -31, 0.92], [18, -30, 1.02], [32, -17, 0.9],
       [-35, 5, 0.96], [35, 7, 1.05], [-25, 25, 0.88], [4, 31, 0.8], [27, 25, 0.94],
     ];
-    spots.forEach((sp, i) => {
+    spots.slice(0, 6).forEach((sp, i) => {
       s += tree(sp[0] + (rnd() - 0.5) * 4, sp[1] + (rnd() - 0.5) * 4, sp[2], tones[i % tones.length]);
     });
-    s += bush(-34, 19, 0.8, '#1f7a3d') + bush(34, -2, 0.72, '#2f9e44') + rock(24, 31, 0.62, '#5f7168') + grassTufts(8, '#86efac');
+    s += bush(-34, 19, 0.72, '#2f7a45') + grassTufts(4, '#86efac');
   } else if (tile.resource === 'clay') {
     const terraces = [
       [-42, 28, 42, 18, '#7c2d12'], [-38, 15, 38, 27, '#9a3d1e'],
@@ -782,7 +797,7 @@ function tileDecor(tile, u) {
         '<path d="M' + f(lx + 4 * u) + ' ' + f(ly + 2 * u) + ' Q' + f(cx) + ' ' + f(my - 3 * u) + ' ' + f(rx - 4 * u) + ' ' + f(ry + 2 * u) +
         '" fill="none" stroke="rgba(255,220,190,.28)" style="stroke-width:' + f(1.5 * u) + '"/>';
     });
-    for (let i = 0; i < 12; i += 1) {
+    for (let i = 0; i < 6; i += 1) {
       const [x, y] = at(-34 + rnd() * 68, -29 + rnd() * 54);
       if (Math.hypot(x - cx, y - cy) < 18 * u) continue;
       s += '<ellipse cx="' + f(x) + '" cy="' + f(y) + '" rx="' + f((2 + rnd() * 2.6) * u) + '" ry="' + f((1.2 + rnd() * 1.4) * u) +
@@ -808,7 +823,7 @@ function tileDecor(tile, u) {
       '</g><rect x="' + f(crx + 4.5 * u) + '" y="' + f(cry - 2 * u) + '" width="' + f(9 * u) + '" height="' + f(6 * u) +
       '" rx="' + f(u) + '" fill="#b45309" stroke="#5b3418" style="stroke-width:' + f(u) + '"/>';
   } else if (tile.resource === 'grain') {
-    for (let row = 0; row < 6; row += 1) {
+    for (let row = 0; row < 4; row += 1) {
       const y1 = -30 + row * 12;
       const [lx, ly] = at(-43, y1);
       const [rx, ry] = at(43, y1);
@@ -822,23 +837,20 @@ function tileDecor(tile, u) {
       [-32, -20, 1], [-18, -29, 0.9], [17, -29, 0.95], [32, -19, 1],
       [-36, 7, 0.92], [36, 8, 0.92], [-24, 27, 0.9], [0, 33, 0.82], [25, 27, 0.9],
     ];
-    spots.forEach((sp, i) => {
+    spots.slice(0, 6).forEach((sp, i) => {
       s += wheat(sp[0] + (rnd() - 0.5) * 3, sp[1], i % 2 ? 3.4 : -3.4, sp[2]);
     });
-    s += fence(-35, 35, 35, 35);
-  } else if (tile.resource === 'wool') {
+      } else if (tile.resource === 'wool') {
     s += '<ellipse cx="' + f(cx - 20 * u) + '" cy="' + f(cy + 18 * u) + '" rx="' + f(36 * u) + '" ry="' + f(15 * u) + '" fill="rgba(74,222,128,.18)"/>' +
       '<ellipse cx="' + f(cx + 23 * u) + '" cy="' + f(cy - 17 * u) + '" rx="' + f(29 * u) + '" ry="' + f(12 * u) + '" fill="rgba(220,252,231,.16)"/>' +
-      grassTufts(16, '#166534');
-    for (let i = 0; i < 12; i += 1) {
+      grassTufts(8, '#2f7a45');
+    for (let i = 0; i < 6; i += 1) {
       const [x, y] = at(-36 + rnd() * 72, -31 + rnd() * 62);
       if (Math.hypot(x - cx, y - cy) < 19 * u) continue;
       s += '<circle cx="' + f(x) + '" cy="' + f(y) + '" r="' + f(1.15 * u) + '" fill="' +
         ['#fda4af', '#fef08a', '#ffffff'][i % 3] + '"/>';
     }
-    s += sheep(-27, -18, false, 0.92) + sheep(27, -12, true, 0.98) +
-      sheep(-25, 23, true, 0.86) + sheep(25, 25, false, 0.9) +
-      bush(-36, 8, 0.68, '#2f9e44') + bush(36, 12, 0.62, '#37b24d') + fence(-34, 37, 34, 37);
+    s += sheep(-27, -18, false, 0.92) + sheep(27, -12, true, 0.98) + sheep(0, 27, false, 0.88);
   } else if (tile.resource === 'ore') {
     const peak = (dx, base, w, h, left, right) => {
       const [x, y] = at(dx, base);
@@ -862,17 +874,17 @@ function tileDecor(tile, u) {
       ' 0 0 1 ' + f(16 * u) + ' 0 v' + f(8 * u) + ' z" fill="#17202b" stroke="#8a5a2b" style="stroke-width:' + f(2.2 * u) + '"/>' +
       '<line x1="' + f(mx - 11 * u) + '" y1="' + f(my + 10 * u) + '" x2="' + f(mx + 18 * u) + '" y2="' + f(my + 13 * u) +
       '" stroke="#94a3b8" style="stroke-width:' + f(1.5 * u) + '"/>';
-    [[30, 24], [35, 15], [-35, -7]].forEach((p, i) => {
+    [[32, 22]].forEach((p, i) => {
       const [x, y] = at(p[0], p[1]);
       s += '<polygon points="' + f(x) + ',' + f(y - 10 * u) + ' ' + f(x + 4.5 * u) + ',' + f(y) + ' ' + f(x) + ',' + f(y + 5 * u) +
         ' ' + f(x - 4.5 * u) + ',' + f(y) + '" fill="' + (i % 2 ? '#67e8f9' : '#a5f3fc') + '" opacity=".92"/>' +
         '<polygon points="' + f(x) + ',' + f(y - 10 * u) + ' ' + f(x + 4.5 * u) + ',' + f(y) + ' ' + f(x) + ',' + f(y + 5 * u) +
         '" fill="rgba(255,255,255,.45)"/>';
     });
-    s += rock(-36, 22, 0.7, '#526579') + rock(36, 30, 0.62, '#64748b');
+    s += rock(36, 30, 0.58, '#64748b');
   } else { // desert
-    for (let i = 0; i < 5; i += 1) {
-      const y1 = -28 + i * 15;
+    for (let i = 0; i < 3; i += 1) {
+      const y1 = -24 + i * 20;
       const [lx, ly] = at(-44, y1);
       const [rx, ry] = at(44, y1);
       s += '<path d="M' + f(lx) + ' ' + f(ly) + ' Q' + f(cx - 16 * u) + ' ' + f(ly - 13 * u) + ' ' + f(cx + 5 * u) + ' ' + f(ly) +
@@ -893,7 +905,7 @@ function tileDecor(tile, u) {
         '<rect x="' + f(x + 2 * k * u) + '" y="' + f(y - 7 * k * u) + '" width="' + f(9 * k * u) + '" height="' + f(5 * k * u) + '" rx="' + f(2.5 * k * u) + '"/>' +
         '</g><circle cx="' + f(x) + '" cy="' + f(y - 21 * k * u) + '" r="' + f(2.2 * k * u) + '" fill="#fb7185"/>';
     };
-    s += cactus(29, 13, 1) + cactus(-31, 24, 0.72) + rock(-27, -24, 0.78, '#a98a5f') + rock(34, -22, 0.58, '#b89a6c');
+    s += cactus(29, 13, 0.95) + rock(-27, -24, 0.68, '#a98a5f');
     const [ox, oy] = at(-25, 2);
     s += '<ellipse cx="' + f(ox) + '" cy="' + f(oy + 5 * u) + '" rx="' + f(13 * u) + '" ry="' + f(5.5 * u) + '" fill="#38bdf8" opacity=".82"/>' +
       '<ellipse cx="' + f(ox - 3 * u) + '" cy="' + f(oy + 3.5 * u) + '" rx="' + f(7 * u) + '" ry="' + f(2.4 * u) + '" fill="#bae6fd" opacity=".75"/>';
@@ -1043,24 +1055,24 @@ function renderBoard() {
 
   let s = '<defs>' +
     '<radialGradient id="seaGrad" cx="50%" cy="38%" r="78%">' +
-    '<stop offset="0%" stop-color="#0b5d7d"/><stop offset="38%" stop-color="#074768"/>' +
-    '<stop offset="72%" stop-color="#04304e"/><stop offset="100%" stop-color="#021b30"/>' +
+    '<stop offset="0%" stop-color="#1b7f96"/><stop offset="38%" stop-color="#12617c"/>' +
+    '<stop offset="72%" stop-color="#0b435f"/><stop offset="100%" stop-color="#062c42"/>' +
     '</radialGradient>' +
     '<radialGradient id="seaGlow" cx="50%" cy="50%" r="50%">' +
-    '<stop offset="0%" stop-color="rgba(103,232,249,.34)"/><stop offset="62%" stop-color="rgba(45,212,191,.13)"/>' +
+    '<stop offset="0%" stop-color="rgba(165,243,252,.22)"/><stop offset="62%" stop-color="rgba(94,234,212,.08)"/>' +
     '<stop offset="100%" stop-color="rgba(45,212,191,0)"/></radialGradient>' +
     '<linearGradient id="cliffGrad" x1="0" y1="0" x2="0" y2="1">' +
-    '<stop offset="0%" stop-color="#8a6844"/><stop offset="42%" stop-color="#64452c"/><stop offset="100%" stop-color="#33251d"/></linearGradient>' +
+    '<stop offset="0%" stop-color="#a07a52"/><stop offset="42%" stop-color="#77563a"/><stop offset="100%" stop-color="#4a382a"/></linearGradient>' +
     '<linearGradient id="sandGrad" x1="0" y1="0" x2="0" y2="1">' +
-    '<stop offset="0%" stop-color="#f2d492"/><stop offset="100%" stop-color="#c99f57"/></linearGradient>' +
+    '<stop offset="0%" stop-color="#f4dc9f"/><stop offset="100%" stop-color="#d9b96f"/></linearGradient>' +
     '<radialGradient id="badgeGrad" cx="38%" cy="30%" r="78%">' +
     '<stop offset="0%" stop-color="#fffdf2"/><stop offset="62%" stop-color="#fff0c2"/><stop offset="100%" stop-color="#e8c47c"/></radialGradient>' +
-    '<radialGradient id="grad-wood" cx="42%" cy="28%" r="82%"><stop offset="0%" stop-color="#3f9d57"/><stop offset="58%" stop-color="#247344"/><stop offset="100%" stop-color="#123f27"/></radialGradient>' +
-    '<radialGradient id="grad-clay" cx="42%" cy="25%" r="84%"><stop offset="0%" stop-color="#e58a55"/><stop offset="58%" stop-color="#bd552e"/><stop offset="100%" stop-color="#743016"/></radialGradient>' +
-    '<radialGradient id="grad-grain" cx="42%" cy="25%" r="84%"><stop offset="0%" stop-color="#f6dc68"/><stop offset="58%" stop-color="#ddb52f"/><stop offset="100%" stop-color="#9a7410"/></radialGradient>' +
-    '<radialGradient id="grad-wool" cx="42%" cy="25%" r="84%"><stop offset="0%" stop-color="#9ccc65"/><stop offset="58%" stop-color="#68a83e"/><stop offset="100%" stop-color="#3d6d27"/></radialGradient>' +
-    '<radialGradient id="grad-ore" cx="42%" cy="22%" r="86%"><stop offset="0%" stop-color="#9fb0c3"/><stop offset="58%" stop-color="#687b91"/><stop offset="100%" stop-color="#35465c"/></radialGradient>' +
-    '<radialGradient id="grad-desert" cx="42%" cy="25%" r="84%"><stop offset="0%" stop-color="#f7e3a1"/><stop offset="58%" stop-color="#e5c476"/><stop offset="100%" stop-color="#b98d42"/></radialGradient>';
+    '<radialGradient id="grad-wood" cx="42%" cy="28%" r="82%"><stop offset="0%" stop-color="#62a86b"/><stop offset="58%" stop-color="#3d7f4c"/><stop offset="100%" stop-color="#275c36"/></radialGradient>' +
+    '<radialGradient id="grad-clay" cx="42%" cy="25%" r="84%"><stop offset="0%" stop-color="#e09a6d"/><stop offset="58%" stop-color="#c46a3d"/><stop offset="100%" stop-color="#8a4a2a"/></radialGradient>' +
+    '<radialGradient id="grad-grain" cx="42%" cy="25%" r="84%"><stop offset="0%" stop-color="#f2dd7e"/><stop offset="58%" stop-color="#dfbd4a"/><stop offset="100%" stop-color="#b08a24"/></radialGradient>' +
+    '<radialGradient id="grad-wool" cx="42%" cy="25%" r="84%"><stop offset="0%" stop-color="#a9c97a"/><stop offset="58%" stop-color="#7cab52"/><stop offset="100%" stop-color="#557f3a"/></radialGradient>' +
+    '<radialGradient id="grad-ore" cx="42%" cy="22%" r="86%"><stop offset="0%" stop-color="#aebccb"/><stop offset="58%" stop-color="#7d8ea3"/><stop offset="100%" stop-color="#52657a"/></radialGradient>' +
+    '<radialGradient id="grad-desert" cx="42%" cy="25%" r="84%"><stop offset="0%" stop-color="#f6e3aa"/><stop offset="58%" stop-color="#e8cd86"/><stop offset="100%" stop-color="#c6a15a"/></radialGradient>';
   b.tiles.forEach((tile) => {
     const geom = tileGeom.get(String(tile.id));
     s += '<clipPath id="clip-' + escapeHtml(tile.id) + '"><polygon points="' + points(geom.verts) + '"/></clipPath>';
@@ -1073,11 +1085,11 @@ function renderBoard() {
     '<ellipse cx="' + f(minX + w / 2) + '" cy="' + f(minY + h * 0.52) + '" rx="' + f(w * 0.48) + '" ry="' + f(h * 0.43) +
     '" fill="url(#seaGlow)"/>';
   const seaRnd = seededRandom('sea:' + state.code);
-  for (let i = 0; i < 72; i += 1) {
+  for (let i = 0; i < 34; i += 1) {
     const x = minX - w * 0.18 + seaRnd() * w * 1.36;
     const y = minY - h * 0.14 + seaRnd() * h * 1.28;
     const len = (7 + seaRnd() * 15) * u;
-    const alpha = 0.12 + seaRnd() * 0.24;
+    const alpha = 0.07 + seaRnd() * 0.15;
     s += '<path d="M' + f(x) + ' ' + f(y) + ' q' + f(len / 4) + ' ' + f(-3 * u) + ' ' + f(len / 2) + ' 0 t' + f(len / 2) +
       ' 0" fill="none" stroke="rgba(165,243,252,' + f(alpha) + ')" style="stroke-width:' + f(1.45 * u) +
       '" stroke-linecap="round"/>';
@@ -1090,18 +1102,18 @@ function renderBoard() {
   // sziget árnyéka és homokos talapzat
   sortedTiles.forEach((tile) => {
     const geom = tileGeom.get(String(tile.id));
-    s += '<polygon points="' + points(geom.verts, 5 * u, 22 * u, 1.18, geom.center) +
-      '" fill="rgba(1,18,32,.48)" stroke="rgba(103,232,249,.16)" style="stroke-width:' + f(2 * u) + '" stroke-linejoin="round"/>';
+    s += '<polygon points="' + points(geom.verts, 3 * u, 15 * u, 1.12, geom.center) +
+      '" fill="rgba(3,35,48,.34)" stroke="rgba(103,232,249,.16)" style="stroke-width:' + f(2 * u) + '" stroke-linejoin="round"/>';
   });
   sortedTiles.forEach((tile) => {
     const geom = tileGeom.get(String(tile.id));
-    s += '<polygon points="' + points(geom.verts, 0, 13 * u, 1.13, geom.center) +
+    s += '<polygon points="' + points(geom.verts, 0, 9 * u, 1.09, geom.center) +
       '" fill="url(#sandGrad)" stroke="rgba(255,237,190,.72)" style="stroke-width:' + f(1.8 * u) + '" stroke-linejoin="round"/>';
   });
   // sziklaoldalak / kiemelés
   sortedTiles.forEach((tile) => {
     const geom = tileGeom.get(String(tile.id));
-    s += '<polygon points="' + points(geom.verts, 0, 8.5 * u, 1.035, geom.center) +
+    s += '<polygon points="' + points(geom.verts, 0, 6 * u, 1.02, geom.center) +
       '" fill="url(#cliffGrad)" stroke="rgba(45,28,18,.72)" style="stroke-width:' + f(1.7 * u) + '" stroke-linejoin="round"/>';
   });
 
@@ -1123,7 +1135,7 @@ function renderBoard() {
       (clickable ? ' tabindex="0" role="button" aria-label="Rabló ide: ' + escapeHtml(res.name) + ' mező"' : '') + '>' +
       '<title>' + escapeHtml(res.icon + ' ' + res.name + (tile.number ? ' · ' + tile.number : '') +
         (isRobberHere ? ' · itt áll a rabló' : '') + (isProducing ? ' · most termelt' : '')) + '</title>' +
-      '<polygon class="tile-side" points="' + points(verts, 0, 5.5 * u, 1.012, center) +
+      '<polygon class="tile-side" points="' + points(verts, 0, 3.8 * u, 1.006, center) +
       '" fill="rgba(62,39,24,.88)" stroke="rgba(35,22,14,.75)" style="stroke-width:' + f(1.5 * u) + '" stroke-linejoin="round"/>' +
       '<polygon class="tile-hex" points="' + pts + '" fill="url(#grad-' + resKey + ')" style="stroke-width:' + f(2.2 * u) + '"/>' +
       '<g clip-path="url(#clip-' + escapeHtml(tile.id) + ')">' +
@@ -1227,10 +1239,10 @@ function renderBoard() {
       (ghostType === 'city' ? 'Város fejlesztése itt' : 'Ház építése ide') + '">' +
       '<title>' + (ghostType === 'city' ? 'Ezt a házat fejlesztheted várossá' : 'Ide építhetsz házat') + '</title>' +
       '<circle cx="' + f(v.x) + '" cy="' + f(v.y) + '" r="' + f(23 * u) + '" fill="transparent"/>' +
-      '<ellipse cx="' + f(v.x) + '" cy="' + f(v.y + 8.5 * u) + '" rx="' + f(12.5 * u) + '" ry="' + f(4.4 * u) +
-      '" fill="rgba(255,220,120,.22)" stroke="rgba(255,240,190,.75)" style="stroke-width:' + f(1.2 * u) + '"/>' +
-      '<circle class="ghost-ring" cx="' + f(v.x) + '" cy="' + f(v.y) + '" r="' + f(10.5 * u) +
-      '" style="stroke-width:' + f(1.6 * u) + ';stroke-dasharray:' + f(3.4 * u) + ' ' + f(2.7 * u) + '"/>' +
+      '<circle class="legal-dot-halo" cx="' + f(v.x) + '" cy="' + f(v.y) + '" r="' + f(7.5 * u) + '"/>' +
+      '<circle class="ghost-ring" cx="' + f(v.x) + '" cy="' + f(v.y) + '" r="' + f(7.5 * u) +
+      '" style="stroke-width:' + f(1.5 * u) + '"/>' +
+      '<circle class="legal-dot" cx="' + f(v.x) + '" cy="' + f(v.y) + '" r="' + f(2.6 * u) + '"/>' +
       '<g class="ghost" transform="translate(' + f(v.x) + ' ' + f(v.y) + ') scale(0.68) translate(' + f(-v.x) + ' ' + f(-v.y) + ')">' +
       buildingSvg(v.x, v.y, myColor, ghostType, u, true) + '</g>' +
       '</g>';
@@ -1488,7 +1500,7 @@ function renderBuild() {
   if (state.phase === 'setup') {
     hint = isMyTurn()
       ? (setupStep() === 'house'
-        ? '🏗️ Kezdő ház: koppints egy szellemházra a táblán (ingyen van).'
+        ? '🏗️ Kezdő ház: koppints egy fénypontra a táblán (ingyen van).'
         : '🛤️ Kezdő út: koppints egy világító szakaszra a házad mellett (ingyen van).')
       : '⏳ Kezdő építkezés zajlik – ' + playerName(turnPlayerId()) + ' jön.';
   } else if (state.phase === 'robber') {
@@ -1499,7 +1511,7 @@ function renderBuild() {
     hint = buildMode === 'road'
       ? '🛤️ Út mód: koppints egy világító szakaszra a táblán. Újra koppintva kikapcsolod.'
       : buildMode === 'house'
-        ? '🏠 Ház mód: koppints egy szellemházra a táblán. Újra koppintva kikapcsolod.'
+        ? '🏠 Ház mód: koppints egy fénypontra a táblán. Újra koppintva kikapcsolod.'
         : '🏰 Város mód: koppints a világító házadra a táblán. Újra koppintva kikapcsolod.';
   } else {
     const reasons = ['road', 'house', 'city']
@@ -1519,49 +1531,71 @@ function renderBuild() {
     : '⏭️ Kör vége';
 }
 
-function fillResourceSelect(select, includeCounts) {
-  const res = myResources();
-  const current = select.value;
-  select.innerHTML = RES_ORDER.map((k) =>
-    '<option value="' + k + '">' + RESOURCES[k].icon + ' ' + RESOURCES[k].name +
-    (includeCounts ? ' (' + res[k] + ' db)' : '') + '</option>').join('');
-  select.value = RES_ORDER.includes(current) ? current : RES_ORDER[0];
+function resourceChip(side, key, selected, count, disabledReason) {
+  const r = RESOURCES[key];
+  return '<button class="resource-chip resource-' + key + (selected ? ' selected' : '') +
+    '" type="button" data-trade-side="' + side + '" data-resource="' + key + '"' +
+    (disabledReason ? ' disabled title="' + escapeHtml(disabledReason) + '"' : '') +
+    ' aria-pressed="' + (selected ? 'true' : 'false') + '">' +
+    '<span class="resource-chip-icon" aria-hidden="true">' + r.icon + '</span>' +
+    '<span class="resource-chip-name">' + escapeHtml(r.name) + '</span>' +
+    '<span class="resource-chip-count">neked: ' + count + '</span></button>';
+}
+function stepper(side, value, min, max) {
+  return '<div class="trade-stepper" aria-label="Mennyiség">' +
+    '<button type="button" data-trade-step="' + side + ':-1"' + (value <= min ? ' disabled' : '') + ' aria-label="Kevesebb">−</button>' +
+    '<strong>' + value + ' db</strong>' +
+    '<button type="button" data-trade-step="' + side + ':1"' + (value >= max ? ' disabled' : '') + ' aria-label="Több">+</button></div>';
+}
+function tradeSideHtml(side, title, subtitle, selected, amount, res, maxAmount) {
+  return '<section class="trade-side trade-side-' + side + '">' +
+    '<div class="trade-side-head"><h3>' + title + '</h3><span>' + subtitle + '</span></div>' +
+    '<div class="resource-chip-grid">' + RES_ORDER.map((k) =>
+      resourceChip(side, k, k === selected, res[k] || 0, '')).join('') + '</div>' +
+    stepper(side, amount, 1, Math.max(1, maxAmount)) + '</section>';
+}
+function bankChip(side, key, selected, count) {
+  const r = RESOURCES[key];
+  return '<button class="bank-chip resource-' + key + (selected ? ' selected' : '') +
+    '" type="button" data-bank-side="' + side + '" data-resource="' + key +
+    '" aria-pressed="' + (selected ? 'true' : 'false') + '" title="' + escapeHtml(r.name) + ' (neked: ' + count + ')">' +
+    '<span aria-hidden="true">' + r.icon + '</span><small>' + escapeHtml(r.name) + '</small><b>' + count + '</b></button>';
 }
 function renderTrade() {
-  fillResourceSelect($('giveResource'), true);
-  fillResourceSelect($('wantResource'), true);
-  fillResourceSelect($('bankGive'), true);
-  fillResourceSelect($('bankWant'), true);
-
+  const res = myResources();
   const offer = normalizeOffer();
   const box = $('tradeOfferBox');
   if (offer && offer.giveResource && offer.wantResource) {
     const mine = sameId(offer.fromId, viewerId());
     const give = RESOURCES[offer.giveResource] || { name: offer.giveResource, icon: '' };
     const want = RESOURCES[offer.wantResource] || { name: offer.wantResource, icon: '' };
-    const res = myResources();
     const canAccept = !mine && (res[offer.wantResource] || 0) >= offer.wantCount;
     const myResponse = (offer.raw.responses && typeof offer.raw.responses === 'object')
       ? offer.raw.responses[viewerId()] : null;
     let actions = '';
     if (!mine && myResponse && myResponse !== 'pending') {
-      actions = '<p class="note">Már válaszoltál erre az ajánlatra – várunk a többiekre.</p>';
+      actions = '<p class="trade-note">Már válaszoltál erre az ajánlatra – várunk a többiekre.</p>';
     } else if (mine) {
       actions = '<div class="offer-actions"><button class="btn btn-outline" type="button" data-trade-action="cancel"' +
-        (actionInFlight ? ' disabled' : '') + '>↩️ Ajánlat visszavonása</button></div>' +
-        '<p class="note">Várunk, ki fogadja el… Ha meggondoltad magad, vond vissza.</p>';
+        (actionInFlight ? ' disabled' : '') + '>Ajánlat visszavonása</button></div>' +
+        '<p class="trade-note">Várunk, ki fogadja el.</p>';
     } else {
       actions = '<div class="offer-actions">' +
         '<button class="btn btn-amber" type="button" data-trade-action="accept"' +
-          (actionInFlight || !canAccept ? ' disabled' : '') + '>✔ Elfogadom</button>' +
+          (actionInFlight || !canAccept ? ' disabled' : '') + '>Elfogadom</button>' +
         '<button class="btn btn-outline" type="button" data-trade-action="decline"' +
-          (actionInFlight ? ' disabled' : '') + '>✖ Elutasítom</button></div>' +
-        (canAccept ? '' : '<p class="note">Nincs elég ' + escapeHtml(want.name) + ' kártyád az elfogadáshoz.</p>');
+          (actionInFlight ? ' disabled' : '') + '>Elutasítom</button></div>' +
+        (canAccept ? '' : '<p class="trade-note warn">Nincs elég ' + escapeHtml(want.name) + ' kártyád az elfogadáshoz.</p>');
     }
-    box.innerHTML = '<div class="trade-offer"><p>📣 <strong>' + escapeHtml(playerName(offer.fromId)) + '</strong> ajánlata: ' +
-      'ad <strong>' + offer.giveCount + ' ' + give.icon + ' ' + escapeHtml(give.name) + '</strong> kártyát, ' +
-      'kér érte <strong>' + offer.wantCount + ' ' + want.icon + ' ' + escapeHtml(want.name) + '</strong> kártyát.</p>' +
-      actions + '</div>';
+    const leftLabel = mine ? 'Ezt adod' : 'Ezt kapod';
+    const rightLabel = mine ? 'Ezt kapod' : 'Ezt adod';
+    box.innerHTML = '<div class="trade-offer-card">' +
+      '<div class="trade-offer-title">' + (mine ? 'A te ajánlatod' : escapeHtml(playerName(offer.fromId)) + ' ajánlata') + '</div>' +
+      '<div class="trade-offer-flow">' +
+        '<div class="trade-offer-part"><span>' + leftLabel + '</span><strong>' + offer.giveCount + ' ' + give.icon + ' ' + escapeHtml(give.name) + '</strong></div>' +
+        '<div class="trade-flow-arrow" aria-hidden="true">→</div>' +
+        '<div class="trade-offer-part"><span>' + rightLabel + '</span><strong>' + offer.wantCount + ' ' + want.icon + ' ' + escapeHtml(want.name) + '</strong></div>' +
+      '</div>' + actions + '</div>';
   } else {
     box.innerHTML = '';
   }
@@ -1572,30 +1606,55 @@ function updateTradeButtons() {
   const res = myResources();
   const offer = normalizeOffer();
   const myMain = state.phase === 'main' && isMyTurn() && !actionInFlight;
+  if (!RES_ORDER.includes(tradeSelection.giveResource)) tradeSelection.giveResource = 'wood';
+  if (!RES_ORDER.includes(tradeSelection.wantResource)) tradeSelection.wantResource = 'ore';
+  if (!RES_ORDER.includes(tradeSelection.bankGive)) tradeSelection.bankGive = 'wood';
+  if (!RES_ORDER.includes(tradeSelection.bankWant)) tradeSelection.bankWant = 'ore';
+  tradeSelection.giveCount = clampInt(tradeSelection.giveCount, 1, Math.max(1, res[tradeSelection.giveResource] || 0), 1);
+  tradeSelection.wantCount = clampInt(tradeSelection.wantCount, 1, 9, 1);
 
-  const giveRes = RES_ORDER.includes($('giveResource').value) ? $('giveResource').value : 'wood';
-  const wantRes = RES_ORDER.includes($('wantResource').value) ? $('wantResource').value : 'ore';
-  const giveCount = clampInt($('giveCount').value, 1, 9, 1);
-  const wantCount = clampInt($('wantCount').value, 1, 9, 1);
-  const createBtn = $('createTradeBtn');
   let createReason = '';
-  if (!myMain) createReason = state.phase === 'main' ? 'Csak a saját körödben kereskedhetsz.' : 'Kereskedni a dobás után lehet.';
+  if (!myMain) createReason = state.phase === 'main' ? 'Csak a saját körödben kereskedhetsz.' : 'Kereskedni a dobás után, a saját körödben lehet.';
   else if (offer) createReason = 'Előbb zárd le a folyamatban lévő ajánlatot.';
-  else if (giveRes === wantRes) createReason = 'Ugyanazt adnád, amit kérsz – válassz másik nyersanyagot.';
-  else if ((res[giveRes] || 0) < giveCount) createReason = 'Nincs ' + giveCount + ' db ' + RESOURCES[giveRes].name + ' kártyád.';
-  createBtn.disabled = !!createReason;
-  createBtn.textContent = createReason || ('📣 Ajánlat: adok ' + giveCount + ' ' + RESOURCES[giveRes].icon +
-    ' → kérek ' + wantCount + ' ' + RESOURCES[wantRes].icon);
+  else if (tradeSelection.giveResource === tradeSelection.wantResource) createReason = 'Ugyanazt adnád, amit kérsz – válassz másik nyersanyagot.';
+  else if ((res[tradeSelection.giveResource] || 0) < tradeSelection.giveCount) createReason = 'Nincs ennyi ' + RESOURCES[tradeSelection.giveResource].name + ' kártyád.';
 
-  const bankGive = RES_ORDER.includes($('bankGive').value) ? $('bankGive').value : 'wood';
-  const bankWant = RES_ORDER.includes($('bankWant').value) ? $('bankWant').value : 'ore';
-  const bankBtn = $('bankTradeBtn');
+  $('tradeCreateBox').innerHTML =
+    '<div class="trade-builder-title"><strong>Ajánlat a többieknek</strong><span>Válassz bal oldalt, mit adsz, jobb oldalt, mit kérsz.</span></div>' +
+    '<div class="trade-columns">' +
+      tradeSideHtml('give', 'Ezt adom', 'a kezedből', tradeSelection.giveResource, tradeSelection.giveCount, res,
+        Math.max(1, res[tradeSelection.giveResource] || 0)) +
+      '<div class="trade-flow-arrow trade-main-arrow" aria-hidden="true">→</div>' +
+      tradeSideHtml('want', 'Ezt kérem', 'cserébe', tradeSelection.wantResource, tradeSelection.wantCount, res, 9) +
+    '</div>' +
+    '<div class="trade-summary">Adsz: <strong>' + tradeSelection.giveCount + ' ' + RESOURCES[tradeSelection.giveResource].icon + ' ' +
+      escapeHtml(RESOURCES[tradeSelection.giveResource].name) + '</strong><span aria-hidden="true">→</span>Kapsz: <strong>' +
+      tradeSelection.wantCount + ' ' + RESOURCES[tradeSelection.wantResource].icon + ' ' +
+      escapeHtml(RESOURCES[tradeSelection.wantResource].name) + '</strong></div>' +
+    '<button class="btn btn-amber btn-block trade-send" id="createTradeBtn" type="button"' +
+      (createReason ? ' disabled' : '') + '>Ajánlat küldése</button>' +
+    (createReason ? '<p class="trade-note">' + escapeHtml(createReason) + '</p>' : '');
+
   let bankReason = '';
   if (!myMain) bankReason = state.phase === 'main' ? 'Csak a saját körödben cserélhetsz.' : 'A bankkal a dobás után cserélhetsz.';
-  else if (bankGive === bankWant) bankReason = 'Válassz másik nyersanyagot, amit kapni szeretnél.';
-  else if ((res[bankGive] || 0) < 4) bankReason = '4 db ' + RESOURCES[bankGive].name + ' kell hozzá (neked ' + (res[bankGive] || 0) + ' van).';
-  bankBtn.disabled = !!bankReason;
-  bankBtn.textContent = bankReason || ('🏦 4 ' + RESOURCES[bankGive].icon + ' → 1 ' + RESOURCES[bankWant].icon + ' csere');
+  else if (tradeSelection.bankGive === tradeSelection.bankWant) bankReason = 'Válassz másik nyersanyagot, amit kapni szeretnél.';
+  else if ((res[tradeSelection.bankGive] || 0) < 4) bankReason = '4 db ' + RESOURCES[tradeSelection.bankGive].name + ' kell hozzá (neked ' + (res[tradeSelection.bankGive] || 0) + ' van).';
+
+  $('bankBox').innerHTML =
+    '<div class="bank-head"><div><strong>Bank</strong><span>4 egyforma → 1 választott</span></div><span class="bank-rate">4 : 1</span></div>' +
+    '<div class="bank-columns">' +
+      '<section class="bank-side"><h3>Ebből adok 4-et</h3><div class="bank-chip-row">' +
+        RES_ORDER.map((k) => bankChip('give', k, k === tradeSelection.bankGive, res[k] || 0)).join('') + '</div></section>' +
+      '<div class="trade-flow-arrow" aria-hidden="true">→</div>' +
+      '<section class="bank-side"><h3>Ezt kapom</h3><div class="bank-chip-row">' +
+        RES_ORDER.map((k) => bankChip('want', k, k === tradeSelection.bankWant, res[k] || 0)).join('') + '</div></section>' +
+    '</div>' +
+    '<div class="trade-summary bank-summary">Adsz: <strong>4 ' + RESOURCES[tradeSelection.bankGive].icon + ' ' +
+      escapeHtml(RESOURCES[tradeSelection.bankGive].name) + '</strong><span aria-hidden="true">→</span>Kapsz: <strong>1 ' +
+      RESOURCES[tradeSelection.bankWant].icon + ' ' + escapeHtml(RESOURCES[tradeSelection.bankWant].name) + '</strong></div>' +
+    '<button class="btn btn-outline btn-block trade-send" id="bankTradeBtn" type="button"' +
+      (bankReason ? ' disabled' : '') + '>Csere a bankkal</button>' +
+    (bankReason ? '<p class="trade-note">' + escapeHtml(bankReason) + '</p>' : '');
 }
 
 let lastLogSignature = null;
@@ -2014,6 +2073,37 @@ function onTileClicked(tileId) {
 }
 
 /* ================= eseménykezelők ================= */
+function handleBoardNode(node) {
+  if (!node || !state || actionInFlight) return;
+  const kind = node.getAttribute('data-kind');
+  const rawId = node.getAttribute('data-id');
+  if (kind === 'tile') {
+    const tile = board().tiles.find((t) => sameId(t.id, rawId));
+    if (tile) onTileClicked(tile.id);
+    return;
+  }
+  if (!isMyTurn()) return;
+  if (kind === 'vertex') {
+    const vertex = board().vertices.find((v) => sameId(v.id, rawId));
+    if (!vertex) return;
+    if (state.phase === 'setup' && setupStep() === 'house') {
+      sendAction({ type: 'placeSetupHouse', vertexId: vertex.id });
+    } else if (state.phase === 'main' && buildMode === 'house') {
+      sendAction({ type: 'buildHouse', vertexId: vertex.id });
+    } else if (state.phase === 'main' && buildMode === 'city') {
+      sendAction({ type: 'upgradeCity', vertexId: vertex.id });
+    }
+  } else if (kind === 'edge') {
+    const edge = board().edges.find((ed) => sameId(ed.id, rawId));
+    if (!edge) return;
+    if (state.phase === 'setup' && setupStep() === 'road') {
+      sendAction({ type: 'placeSetupRoad', edgeId: edge.id });
+    } else if (state.phase === 'main' && buildMode === 'road') {
+      sendAction({ type: 'buildRoad', edgeId: edge.id });
+    }
+  }
+}
+
 function bindEvents() {
   $('brandBtn').addEventListener('click', goHome);
   $('homeTopBtn').addEventListener('click', goHome);
@@ -2097,37 +2187,13 @@ function bindEvents() {
   bindBoardCamera();
   $('boardSvg').addEventListener('click', (e) => {
     if (Date.now() < suppressBoardClickUntil) return;
-    const node = e.target.closest('[data-kind]');
-    if (!node || !state || actionInFlight) return;
-    const kind = node.getAttribute('data-kind');
-    const rawId = node.getAttribute('data-id');
-    if (kind === 'tile') {
-      const tile = board().tiles.find((t) => sameId(t.id, rawId));
-      if (tile) onTileClicked(tile.id);
-      return;
+    let node = e.target && e.target.closest ? e.target.closest('[data-kind]') : null;
+    if (!node && document.elementFromPoint) {
+      const hit = document.elementFromPoint(e.clientX, e.clientY);
+      node = hit && hit.closest ? hit.closest('[data-kind]') : null;
     }
-    if (!isMyTurn()) return;
-    if (kind === 'vertex') {
-      const vertex = board().vertices.find((v) => sameId(v.id, rawId));
-      if (!vertex) return;
-      if (state.phase === 'setup' && setupStep() === 'house') {
-        sendAction({ type: 'placeSetupHouse', vertexId: vertex.id });
-      } else if (state.phase === 'main' && buildMode === 'house') {
-        sendAction({ type: 'buildHouse', vertexId: vertex.id });
-      } else if (state.phase === 'main' && buildMode === 'city') {
-        sendAction({ type: 'upgradeCity', vertexId: vertex.id });
-      }
-    } else if (kind === 'edge') {
-      const edge = board().edges.find((ed) => sameId(ed.id, rawId));
-      if (!edge) return;
-      if (state.phase === 'setup' && setupStep() === 'road') {
-        sendAction({ type: 'placeSetupRoad', edgeId: edge.id });
-      } else if (state.phase === 'main' && buildMode === 'road') {
-        sendAction({ type: 'buildRoad', edgeId: edge.id });
-      }
-    }
+    if (node) handleBoardNode(node);
   });
-
   $('boardSvg').addEventListener('keydown', (e) => {
     if (e.key !== 'Enter' && e.key !== ' ') return;
     const node = e.target.closest ? e.target.closest('[data-kind]') : null;
@@ -2136,27 +2202,53 @@ function bindEvents() {
     node.dispatchEvent(new MouseEvent('click', { bubbles: true }));
   });
 
-  // kereskedelem
-  ['giveResource', 'wantResource', 'giveCount', 'wantCount', 'bankGive', 'bankWant']
-    .forEach((id) => {
-      $(id).addEventListener('change', updateTradeButtons);
-      $(id).addEventListener('input', updateTradeButtons);
-    });
-  $('createTradeBtn').addEventListener('click', () => {
-    sendAction({
-      type: 'createTrade',
-      giveResource: $('giveResource').value,
-      giveCount: clampInt($('giveCount').value, 1, 9, 1),
-      wantResource: $('wantResource').value,
-      wantCount: clampInt($('wantCount').value, 1, 9, 1),
-    }, { successMessage: '📣 Ajánlat elküldve mindenkinek!' });
+  // kereskedelem: chipek + léptetők, select nélkül
+  $('tradeCreateBox').addEventListener('click', (e) => {
+    const chip = e.target.closest('[data-trade-side]');
+    if (chip && !chip.disabled) {
+      const side = chip.getAttribute('data-trade-side');
+      const resource = chip.getAttribute('data-resource');
+      if (side === 'give') { tradeSelection.giveResource = resource; tradeSelection.giveCount = 1; }
+      else { tradeSelection.wantResource = resource; }
+      updateTradeButtons();
+      return;
+    }
+    const step = e.target.closest('[data-trade-step]');
+    if (step && !step.disabled) {
+      const parts = step.getAttribute('data-trade-step').split(':');
+      const delta = Number(parts[1]) || 0;
+      if (parts[0] === 'give') tradeSelection.giveCount += delta;
+      else tradeSelection.wantCount += delta;
+      updateTradeButtons();
+      return;
+    }
+    if (e.target.closest('#createTradeBtn')) {
+      sendAction({
+        type: 'createTrade',
+        giveResource: tradeSelection.giveResource,
+        giveCount: tradeSelection.giveCount,
+        wantResource: tradeSelection.wantResource,
+        wantCount: tradeSelection.wantCount,
+      }, { successMessage: 'Ajánlat elküldve mindenkinek!' });
+    }
   });
-  $('bankTradeBtn').addEventListener('click', () => {
-    sendAction({
-      type: 'bankTrade',
-      giveResource: $('bankGive').value,
-      wantResource: $('bankWant').value,
-    }, { successMessage: '🏦 Csere kész a bankkal!' });
+  $('bankBox').addEventListener('click', (e) => {
+    const chip = e.target.closest('[data-bank-side]');
+    if (chip && !chip.disabled) {
+      const side = chip.getAttribute('data-bank-side');
+      const resource = chip.getAttribute('data-resource');
+      if (side === 'give') tradeSelection.bankGive = resource;
+      else tradeSelection.bankWant = resource;
+      updateTradeButtons();
+      return;
+    }
+    if (e.target.closest('#bankTradeBtn')) {
+      sendAction({
+        type: 'bankTrade',
+        giveResource: tradeSelection.bankGive,
+        wantResource: tradeSelection.bankWant,
+      }, { successMessage: 'Csere kész a bankkal!' });
+    }
   });
   $('tradeOfferBox').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-trade-action]');
@@ -2215,10 +2307,6 @@ function bindEvents() {
 function init() {
   $('homeRulesBody').innerHTML = RULES_HTML;
   $('rulesModalBody').innerHTML = RULES_HTML;
-  ['giveResource', 'wantResource', 'bankGive', 'bankWant'].forEach((id) =>
-    fillResourceSelect($(id), false));
-  $('wantResource').value = 'ore';
-  $('bankWant').value = 'ore';
 
   let savedName = '';
   try { savedName = localStorage.getItem(NAME_KEY) || ''; } catch (e) { /* ignore */ }

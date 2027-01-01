@@ -7,7 +7,7 @@
 <title>Szigetépítők</title>
 <meta name="description" content="Szigetépítők – online társasjáték barátokkal vagy botok ellen.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="styles.css?v=5">
+<link rel="stylesheet" href="styles.css?v=6">
 </head>
 <body>
 <div class="sea-glow" aria-hidden="true"></div>
@@ -199,39 +199,13 @@
 
 
         <div class="card trade-card" id="tradeCard">
-          <h2 class="section-title">🤝 Kereskedelem</h2>
+          <div class="trade-head">
+            <h2 class="section-title">Kereskedelem</h2>
+            <span class="trade-head-note">Játékosokkal vagy a bankkal</span>
+          </div>
           <div id="tradeOfferBox"></div>
-          <div id="tradeCreateBox">
-            <div class="trade-row">
-              <label class="field field-inline"><span>Adok</span>
-                <select id="giveResource"></select>
-              </label>
-              <label class="field field-inline field-count"><span>db</span>
-                <input id="giveCount" type="number" min="1" max="9" value="1" inputmode="numeric">
-              </label>
-              <span class="trade-arrow" aria-hidden="true">⇄</span>
-              <label class="field field-inline"><span>Kérek</span>
-                <select id="wantResource"></select>
-              </label>
-              <label class="field field-inline field-count"><span>db</span>
-                <input id="wantCount" type="number" min="1" max="9" value="1" inputmode="numeric">
-              </label>
-            </div>
-            <button class="btn btn-outline btn-block" id="createTradeBtn" type="button">📣 Ajánlat küldése mindenkinek</button>
-          </div>
-          <div class="bank-box">
-            <h3>🏦 Bank (4 : 1)</h3>
-            <div class="trade-row">
-              <label class="field field-inline"><span>Adok 4 db</span>
-                <select id="bankGive"></select>
-              </label>
-              <span class="trade-arrow" aria-hidden="true">→</span>
-              <label class="field field-inline"><span>Kapok 1 db</span>
-                <select id="bankWant"></select>
-              </label>
-            </div>
-            <button class="btn btn-outline btn-block" id="bankTradeBtn" type="button">🏦 Csere a bankkal</button>
-          </div>
+          <div id="tradeCreateBox" class="trade-builder"></div>
+          <div id="bankBox" class="bank-builder"></div>
         </div>
 
         <div class="card log-card">
@@ -316,6 +290,6 @@
   <p>Szigetépítők · építs, kereskedj, győzz 🏝️</p>
 </footer>
 
-<script src="app.js?v=5"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>
