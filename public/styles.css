@@ -1128,3 +1128,25 @@ body:has(#gameView:not([hidden])) main{padding-top:14px;padding-bottom:172px}
   #boardSvg{height:clamp(360px,44dvh,540px)}
   .board-legend{display:none}
 }
+
+/* kompakt játékfej: nagyobb tábla, nincs duplikált fejléc */
+body:has(#gameView:not([hidden])) .topbar{display:none}
+body:has(#gameView:not([hidden])) main{padding-top:10px}
+.game-head{margin-bottom:7px}
+.turn-banner{padding:8px 16px;margin-bottom:8px;font-size:1.02rem}
+.thinking-banner{margin-bottom:8px;padding:7px 14px}
+.players-strip{margin-bottom:10px}
+.player-card{padding:8px 14px 8px 18px;border-radius:15px}
+.player-avatar{width:38px;height:38px;font-size:1.05rem}
+.player-card .pscore b{font-size:1.55rem}
+#boardSvg{height:clamp(520px,calc(100dvh - 286px),900px)}
+.board-col,.side-col{top:10px}
+.side-col{max-height:calc(100dvh - 150px)}
+@media (max-width:560px){
+  .turn-banner{font-size:.94rem;padding:8px 11px}
+  .players-strip{margin-bottom:8px}
+  #playerCards{display:flex;overflow-x:auto;gap:8px;padding-bottom:2px}
+  .player-card{flex:0 0 218px;padding:7px 11px 7px 15px}
+  .player-avatar{width:34px;height:34px}
+  #boardSvg{height:clamp(370px,calc(100dvh - 438px),540px)}
+}
