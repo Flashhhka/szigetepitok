@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#04182e">
+<title>Szigetépítők</title>
+<meta name="description" content="Szigetépítők – online társasjáték barátokkal vagy botok ellen.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="sea-glow" aria-hidden="true"></div>
+
+<header class="topbar">
+  <button class="brand" id="brandBtn" type="button" aria-label="Szigetépítők – főoldal">
+    <span class="brand-mark" aria-hidden="true">
+      <svg viewBox="0 0 48 48" role="img" aria-hidden="true">
+        <polygon points="24,3 42,13.5 42,34.5 24,45 6,34.5 6,13.5" fill="#0b3b4d" stroke="#2dd4bf" stroke-width="2.5"/>
+        <polygon points="24,10 33,27 15,27" fill="#14532d"/>
+        <polygon points="24,16 30,28 18,28" fill="#22c55e"/>
+        <rect x="22.4" y="27" width="3.2" height="6" rx="1" fill="#92400e"/>
+        <path d="M10 36 q4-3 8 0 t8 0 t8 0" fill="none" stroke="#38bdf8" stroke-width="2.4" stroke-linecap="round"/>
+      </svg>
+    </span>
+    <span class="brand-text">Sziget<span>építők</span></span>
+  </button>
+  <div class="topbar-actions">
+    <span class="conn-pill" id="connPill" hidden></span>
+    <button class="btn btn-ghost btn-small" id="rulesTopBtn" type="button">📜 Szabályok</button>
+    <button class="btn btn-ghost btn-small" id="homeTopBtn" type="button" hidden>🏠 Főoldal</button>
+  </div>
+</header>
+
+<main id="app">
+  <!-- ============ FŐOLDAL ============ -->
+  <section id="homeView" class="view">
+    <div class="hero">
+      <p class="hero-kicker">🌙 Éjszakai sziget · 2–4 játékos</p>
+      <h1>Építsd fel a szigetet,<br><em>mielőtt a többiek teszik.</em></h1>
+      <p class="hero-sub">Gyűjts fát, agyagot, gabonát, gyapjút és ércet, építs utakat, házakat és városokat,
+        kereskedj a többiekkel – és kerüld el a rablót. Aki először eléri a <strong>10 pontot</strong>, nyer.</p>
+      <ul class="hero-resources" aria-label="Erőforrások">
+        <li><span class="res-dot res-wood"></span>🌲 Fa</li>
+        <li><span class="res-dot res-clay"></span>🧱 Agyag</li>
+        <li><span class="res-dot res-grain"></span>🌾 Gabona</li>
+        <li><span class="res-dot res-wool"></span>🐑 Gyapjú</li>
+        <li><span class="res-dot res-ore"></span>⛏️ Érc</li>
+      </ul>
+    </div>
+
+    <div id="resumeCard" class="card resume-card" hidden>
+      <div class="resume-info">
+        <span class="resume-icon" aria-hidden="true">🧭</span>
+        <div>
+          <h2>Folyamatban lévő játékod van</h2>
+          <p id="resumeText"></p>
+        </div>
+      </div>
+      <div class="resume-actions">
+        <button class="btn btn-amber" id="resumeBtn" type="button">▶ Folytatás</button>
+        <button class="btn btn-ghost" id="forgetBtn" type="button">Elfelejtés</button>
+      </div>
+    </div>
+
+    <div class="home-grid">
+      <div class="card play-card">
+        <h2>🎲 Játék indítása</h2>
+        <label class="field">
+          <span>A neved</span>
+          <input id="nameInput" type="text" maxlength="24" autocomplete="nickname"
+                 placeholder="Pl. Zsolt" enterkeyhint="done">
+        </label>
+
+        <button class="btn btn-amber btn-big" id="soloBtn" type="button">
+          🤖 Egyedül botok ellen
+          <small>Azonnal indul, nem kell várnod senkire</small>
+        </button>
+
+        <div class="divider"><span>vagy barátokkal</span></div>
+
+        <button class="btn btn-teal btn-big" id="createBtn" type="button">
+          🏝️ Új szoba létrehozása
+          <small>Kapsz egy kódot, amit elküldhetsz a többieknek</small>
+        </button>
+
+        <div class="divider"><span>van már kódod?</span></div>
+
+        <label class="field">
+          <span>Szobakód</span>
+          <input id="codeInput" class="code-input" type="text" maxlength="12" autocomplete="off"
+                 autocapitalize="characters" spellcheck="false" placeholder="PL. K7X2P9" enterkeyhint="go">
+        </label>
+        <button class="btn btn-outline btn-big" id="joinBtn" type="button">🚪 Csatlakozás a szobához</button>
+        <p class="form-hint" id="homeHint">A csatlakozáshoz elég a neved és a szobakód – regisztráció nem kell.</p>
+      </div>
+
+      <div class="home-side">
+        <div class="card">
+          <h2>👥 Hogyan csatlakoznak a barátaid?</h2>
+          <ol class="steps">
+            <li>Hozz létre egy <strong>új szobát</strong> – kapsz egy rövid szobakódot.</li>
+            <li>A lobbyban egy koppintással <strong>másolhatod a meghívószöveget</strong>, és elküldheted Messengeren, WhatsAppon vagy bárhol.</li>
+            <li>A barátaid megnyitják ezt az oldalt, beírják a nevüket és a kódot, majd a <strong>Csatlakozás</strong> gombra koppintanak.</li>
+            <li>Ha mindenki bent van (2–4 fő), a szoba gazdája elindítja a játékot. Botokat is hozzáadhattok a szabad helyekre.</li>
+          </ol>
+          <p class="note">💡 Ha bezárod az oldalt, a játék nem vész el: ugyanerről az eszközről a
+            <strong>Folytatás</strong> gombbal bármikor visszatérhetsz.</p>
+        </div>
+
+        <details class="card rules-details" id="homeRules">
+          <summary>📜 Szabályok röviden <span class="summary-hint">(koppints a kinyitáshoz)</span></summary>
+          <div class="rules-body" id="homeRulesBody"></div>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ LOBBY ============ -->
+  <section id="lobbyView" class="view" hidden>
+    <div class="lobby-wrap">
+      <div class="card lobby-card">
+        <p class="hero-kicker">🏝️ Várószoba</p>
+        <h1 class="lobby-title">Szobakód</h1>
+        <div class="room-code" id="lobbyCode" aria-label="Szobakód"></div>
+        <div class="lobby-copy-row">
+          <button class="btn btn-teal" id="copyCodeBtn" type="button">📋 Kód másolása</button>
+          <button class="btn btn-amber" id="copyInviteBtn" type="button">✉️ Meghívószöveg másolása</button>
+        </div>
+        <p class="note">Küldd el a kódot vagy a meghívószöveget a barátaidnak – ezen az oldalon a nevükkel és a kóddal tudnak csatlakozni.</p>
+
+        <h2 class="section-title">Játékosok <span id="lobbyCount" class="count-pill"></span></h2>
+        <ul class="lobby-players" id="lobbyPlayers"></ul>
+        <p class="note" id="lobbyHint"></p>
+
+        <div class="lobby-actions">
+          <button class="btn btn-outline" id="addBotBtn" type="button" hidden>🤖 Bot hozzáadása</button>
+          <button class="btn btn-amber btn-big" id="startBtn" type="button" hidden>🚀 Játék indítása</button>
+        </div>
+        <div class="lobby-foot">
+          <button class="btn btn-ghost" id="lobbyHomeBtn" type="button">🏠 Főoldal</button>
+          <button class="btn btn-ghost btn-danger-ghost" id="lobbyLeaveBtn" type="button">🚪 Kilépés a szobából</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ JÁTÉK ============ -->
+  <section id="gameView" class="view" hidden>
+    <div class="game-head">
+      <div class="game-head-left">
+        <span class="phase-pill" id="phasePill"></span>
+        <span class="room-pill">Szoba: <strong id="gameCode"></strong>
+          <button class="icon-btn" id="copyCodeBtn2" type="button" title="Szobakód másolása" aria-label="Szobakód másolása">📋</button>
+        </span>
+      </div>
+      <div class="game-head-right">
+        <button class="btn btn-ghost btn-small" id="gameRulesBtn" type="button">📜 Szabályok</button>
+        <button class="btn btn-ghost btn-small" id="gameHomeBtn" type="button">🏠 Főoldal</button>
+        <button class="btn btn-ghost btn-small btn-danger-ghost" id="gameLeaveBtn" type="button">🚪 Kilépés</button>
+      </div>
+    </div>
+
+    <div class="turn-banner" id="turnBanner" role="status"></div>
+    <div class="thinking-banner" id="thinkingBanner" hidden>
+      <span class="thinking-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span id="thinkingText"></span>
+    </div>
+
+    <div class="game-grid">
+      <div class="board-col">
+        <div class="board-frame">
+          <svg id="boardSvg" role="img" aria-label="Szigetépítők játéktábla"></svg>
+          <div class="board-legend" aria-hidden="true">
+            <span>🌲 fa</span><span>🧱 agyag</span><span>🌾 gabona</span><span>🐑 gyapjú</span><span>⛏️ érc</span><span>🏜️ sivatag</span>
+          </div>
+        </div>
+
+        <div class="card dice-card" id="diceCard">
+          <div class="dice-area">
+            <div class="die" id="dieA" aria-label="Első kocka"></div>
+            <div class="die" id="dieB" aria-label="Második kocka"></div>
+            <div class="dice-meta">
+              <div class="dice-total" id="diceTotal">–</div>
+              <div class="dice-who" id="diceWho">Még nem volt dobás</div>
+            </div>
+          </div>
+          <button class="btn btn-amber btn-big" id="rollBtn" type="button">🎲 Dobás</button>
+        </div>
+      </div>
+
+      <aside class="side-col">
+        <div class="card players-card">
+          <h2 class="section-title">Játékosok</h2>
+          <div id="playerCards"></div>
+        </div>
+
+        <div class="card hand-card">
+          <h2 class="section-title">🃏 A kezed <span class="count-pill" id="handCount"></span></h2>
+          <div class="hand" id="hand"></div>
+          <div class="cost-helper" id="costHelper"></div>
+        </div>
+
+        <div class="card build-card" id="buildCard">
+          <h2 class="section-title">🔨 Építés</h2>
+          <div class="build-modes" role="group" aria-label="Építési mód">
+            <button class="build-mode" id="modeRoad" type="button" data-mode="road">
+              <span class="build-mode-icon">🛤️</span><span>Út</span><small id="costRoad"></small>
+            </button>
+            <button class="build-mode" id="modeHouse" type="button" data-mode="house">
+              <span class="build-mode-icon">🏠</span><span>Ház</span><small id="costHouse"></small>
+            </button>
+            <button class="build-mode" id="modeCity" type="button" data-mode="city">
+              <span class="build-mode-icon">🏰</span><span>Város</span><small id="costCity"></small>
+            </button>
+          </div>
+          <p class="note" id="buildHint"></p>
+          <button class="btn btn-teal btn-big" id="endTurnBtn" type="button">⏭️ Kör vége</button>
+        </div>
+
+        <div class="card trade-card" id="tradeCard">
+          <h2 class="section-title">🤝 Kereskedelem</h2>
+          <div id="tradeOfferBox"></div>
+          <div id="tradeCreateBox">
+            <div class="trade-row">
+              <label class="field field-inline"><span>Adok</span>
+                <select id="giveResource"></select>
+              </label>
+              <label class="field field-inline field-count"><span>db</span>
+                <input id="giveCount" type="number" min="1" max="9" value="1" inputmode="numeric">
+              </label>
+              <span class="trade-arrow" aria-hidden="true">⇄</span>
+              <label class="field field-inline"><span>Kérek</span>
+                <select id="wantResource"></select>
+              </label>
+              <label class="field field-inline field-count"><span>db</span>
+                <input id="wantCount" type="number" min="1" max="9" value="1" inputmode="numeric">
+              </label>
+            </div>
+            <button class="btn btn-outline btn-block" id="createTradeBtn" type="button">📣 Ajánlat küldése mindenkinek</button>
+          </div>
+          <div class="bank-box">
+            <h3>🏦 Bank (4 : 1)</h3>
+            <div class="trade-row">
+              <label class="field field-inline"><span>Adok 4 db</span>
+                <select id="bankGive"></select>
+              </label>
+              <span class="trade-arrow" aria-hidden="true">→</span>
+              <label class="field field-inline"><span>Kapok 1 db</span>
+                <select id="bankWant"></select>
+              </label>
+            </div>
+            <button class="btn btn-outline btn-block" id="bankTradeBtn" type="button">🏦 Csere a bankkal</button>
+          </div>
+        </div>
+
+        <div class="card log-card">
+          <h2 class="section-title">📰 Eseménynapló</h2>
+          <ol class="log" id="logList" aria-live="polite"></ol>
+        </div>
+      </aside>
+    </div>
+  </section>
+</main>
+
+<!-- ============ MODALOK ============ -->
+<div class="modal-backdrop" id="rulesModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="rulesModalTitle">
+    <div class="modal-head">
+      <h2 id="rulesModalTitle">📜 Szabályok</h2>
+      <button class="icon-btn" data-close-modal="rulesModal" type="button" aria-label="Bezárás">✕</button>
+    </div>
+    <div class="rules-body" id="rulesModalBody"></div>
+    <button class="btn btn-amber btn-block" data-close-modal="rulesModal" type="button">Értem, vissza a játékhoz</button>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="victimModal" hidden>
+  <div class="modal modal-small" role="dialog" aria-modal="true" aria-labelledby="victimTitle">
+    <div class="modal-head">
+      <h2 id="victimTitle">🦹 Kitől lopsz?</h2>
+      <button class="icon-btn" data-close-modal="victimModal" type="button" aria-label="Mégse">✕</button>
+    </div>
+    <p class="note">A rabló új mezője mellett több játékos is építkezett. Válaszd ki, kitől veszel el egy véletlen nyersanyagkártyát:</p>
+    <div class="victim-list" id="victimList"></div>
+    <button class="btn btn-ghost btn-block" data-close-modal="victimModal" type="button">Mégse, másik mezőt választok</button>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="winnerModal" hidden>
+  <div class="modal modal-small winner-modal" role="dialog" aria-modal="true" aria-labelledby="winnerTitle">
+    <div class="winner-trophy" aria-hidden="true">🏆</div>
+    <h2 id="winnerTitle"></h2>
+    <p id="winnerText"></p>
+    <div class="winner-scores" id="winnerScores"></div>
+    <button class="btn btn-amber btn-big" id="rematchBtn" type="button">🔁 Visszavágó</button>
+    <p class="note" id="rematchHint"></p>
+    <button class="btn btn-ghost btn-block" id="winnerHomeBtn" type="button">🏠 Főoldal</button>
+    <button class="btn btn-ghost btn-block" data-close-modal="winnerModal" type="button">Tábla megnézése</button>
+  </div>
+</div>
+
+<div class="toast-wrap" id="toastWrap" aria-live="assertive"></div>
+
+<footer class="footer">
+  <p>Szigetépítők · építs, kereskedj, győzz 🏝️</p>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>

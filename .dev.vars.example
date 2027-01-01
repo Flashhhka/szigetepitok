@@ -1,0 +1,4 @@
+# A játék működéséhez jelenleg nincs kötelező secret.
+# Ez a fájl csak minta: helyi titkokat a .dev.vars fájlba tegyél,
+# élesben pedig `npx wrangler secret put <NÉV>` paranccsal add meg őket.
+# ROOM_TTL_DAYS=7
