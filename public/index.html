@@ -7,7 +7,7 @@
 <title>Szigetépítők</title>
 <meta name="description" content="Szigetépítők – online társasjáték barátokkal vagy botok ellen.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="styles.css?v=11">
+<link rel="stylesheet" href="styles.css?v=12">
 </head>
 <body>
 <div class="sea-glow" aria-hidden="true"></div>
@@ -198,6 +198,14 @@
         </div>
 
 
+        <div class="card dev-card" id="devCard">
+          <div class="trade-head">
+            <h2 class="section-title">🃏 Fejlesztési kártyák</h2>
+            <span class="trade-head-note" id="devDeckNote"></span>
+          </div>
+          <div id="devCardsBox"></div>
+        </div>
+
         <div class="card trade-card" id="tradeCard">
           <div class="trade-head">
             <h2 class="section-title">Kereskedelem</h2>
@@ -284,6 +292,17 @@
   </div>
 </div>
 
+<div class="modal-backdrop" id="discardModal" hidden>
+  <div class="modal modal-small" role="dialog" aria-modal="true" aria-labelledby="discardTitle">
+    <div class="modal-head">
+      <h2 id="discardTitle">🗑️ Kártyaeldobás</h2>
+    </div>
+    <p class="note" id="discardText"></p>
+    <div class="discard-list" id="discardList"></div>
+    <button class="btn btn-amber btn-block" id="discardBtn" type="button">Eldobás</button>
+  </div>
+</div>
+
 <div class="toast-wrap" id="toastWrap" aria-live="assertive"></div>
 
 <footer class="footer">
@@ -291,7 +310,7 @@
 </footer>
 
 <script src="vendor/three.min.js"></script>
-<script src="board3d.js?v=11"></script>
-<script src="app.js?v=11"></script>
+<script src="board3d.js?v=12"></script>
+<script src="app.js?v=12"></script>
 </body>
 </html>

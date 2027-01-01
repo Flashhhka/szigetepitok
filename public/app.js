@@ -15,6 +15,14 @@ const COSTS = {
   road:  { wood: 1, clay: 1 },
   house: { wood: 1, clay: 1, grain: 1, wool: 1 },
   city:  { grain: 2, ore: 3 },
+  devCard: { wool: 1, grain: 1, ore: 1 },
+};
+const DEV_CARDS = {
+  knight: { icon: '⚔️', name: 'Lovag', desc: 'Rabló áthelyezése és rablás, eldobás nélkül.' },
+  victoryPoint: { icon: '🏆', name: 'Győzelmi pont', desc: 'Rejtett +1 pont. Csak te látod.' },
+  roadBuilding: { icon: '🛣️', name: 'Útépítés', desc: '2 ingyen út lerakása.' },
+  yearOfPlenty: { icon: '💡', name: 'Találmány', desc: '2 tetszőleges nyersanyag a bankból.' },
+  monopoly: { icon: '👑', name: 'Monopólium', desc: 'Mindenki odaadja az összes megnevezett nyersanyagát.' },
 };
 const BUILD_LABEL = { road: 'Út', house: 'Ház', city: 'Város' };
 const BUILD_ICON = { road: '🛤️', house: '🏠', city: '🏰' };
@@ -25,6 +33,7 @@ const PHASE_LABEL = {
   roll: '🎲 Dobás',
   main: '🔨 Építés és kereskedelem',
   robber: '🦹 Rabló',
+  discard: '🗑️ Kártyaeldobás',
   finished: '🏆 Játék vége',
 };
 const PALETTE = ['#ef4444', '#3b82f6', '#f59e0b', '#a855f7', '#22c55e', '#ec4899'];
@@ -44,11 +53,13 @@ const RULES_HTML = `
   <p>Építsd fel a sziget legerősebb településeit! Aki a saját körében először eléri a
   <strong>10 pontot</strong>, megnyeri a játékot. Ház = <strong>1 pont</strong>, város = <strong>2 pont</strong>,
   a leghosszabb út birtokosa pedig <strong>+2 pontot</strong> kap (legalább 5 összefüggő útszakasz kell hozzá,
-  és hosszabbnak kell lennie mindenki másénál).</p>
+  és hosszabbnak kell lennie mindenki másénál). A legalább 3 kijátszott lovaggal rendelkező legnagyobb lovagi
+  hatalom szintén <strong>+2 pont</strong>, a rejtett győzelmi pont kártyák pedig egyenként +1 pontot adnak.</p>
   <h3>🏗️ Kezdés</h3>
-  <p>A játék elején mindenki két házat és két utat helyez el ingyen, a második kör fordított sorrendben zajlik.
-  A második ház mellől azonnal megkapod a szomszédos mezők nyersanyagait. Két épület között mindig legalább
-  egy üres kereszteződésnek kell maradnia (távolságszabály).</p>
+  <p>Előbb mindenki dob: a legnagyobb dobás kezd. Óramutató irányban mindenki lerak egy házat és egy utat,
+  majd visszafelé a másodikat is. A második ház mellől azonnal megkapod a szomszédos mezők nyersanyagait.
+  Két épület között mindig legalább egy üres kereszteződésnek kell maradnia (távolságszabály).
+  A számkorongok kívülről befelé, spirálban kerülnek a táblára, így 6-os és 8-as sosem szomszédos.</p>
   <h3>🎲 Kör menete</h3>
   <ul>
     <li><strong>Dobás:</strong> a köröd elején dobsz két kockával. Minden játékos kap nyersanyagot azokról a
@@ -58,23 +69,38 @@ const RULES_HTML = `
     <li><strong>Kör vége:</strong> ha kész vagy, add tovább a kört.</li>
   </ul>
   <h3>🦹 A hetes és a rabló</h3>
-  <p>Ha 7-est dobsz, nem termelődik nyersanyag. Akinek 7-nél több kártyája van, a felét (lefelé kerekítve) elveszíti.
-  A dobó ezután áthelyezi a rablót egy másik mezőre – az a mező addig nem termel, amíg a rabló ott áll –,
-  és ellop egy véletlen nyersanyagkártyát egy olyan játékostól, akinek épülete van a mező mellett.</p>
+  <p>Ha 7-est dobsz, nem termelődik nyersanyag. Akinek 7-nél több kártyája van, a felét (lefelé kerekítve)
+  eldobja – te magad választhatod ki, mely lapokat. A dobó ezután áthelyezi a rablót egy másik mezőre – az a mező
+  addig nem termel, amíg a rabló ott áll –, és ellop egy véletlen nyersanyagkártyát egy olyan játékostól,
+  akinek épülete van a mező mellett.</p>
   <h3>🔨 Építési költségek</h3>
   <p class="cost-line">
     <span>🛤️ <strong>Út:</strong> 1 🌲 fa + 1 🧱 agyag</span>
     <span>🏠 <strong>Ház:</strong> 1 🌲 fa + 1 🧱 agyag + 1 🌾 gabona + 1 🐑 gyapjú</span>
     <span>🏰 <strong>Város:</strong> 2 🌾 gabona + 3 ⛏️ érc (saját ház helyére)</span>
+    <span>🃏 <strong>Fejlesztési kártya:</strong> 1 🐑 gyapjú + 1 🌾 gabona + 1 ⛏️ érc</span>
   </p>
   <ul>
     <li>Út csak a saját utadhoz vagy épületedhez csatlakozva építhető, ellenfél épületén nem vezethet át.</li>
     <li>Ház csak a saját utad menti kereszteződésre építhető, betartva a távolságszabályt.</li>
     <li>Legfeljebb 15 utad, 5 házad és 4 városod lehet egyszerre.</li>
   </ul>
-  <h3>🤝 Kereskedelem</h3>
-  <p>A saját körödben ajánlatot küldhetsz a többieknek (pl. adsz 2 fát 1 ércért), amit bárki elfogadhat.
-  A bankkal bármikor cserélhetsz <strong>4 : 1</strong> arányban: 4 egyforma nyersanyagért 1 tetszőlegeset kapsz.</p>
+  <h3>🤝 Kereskedelem és kikötők</h3>
+  <p>Csak az aktív játékos kereskedhet másokkal: a saját körödben ajánlatot küldhetsz a többieknek
+  (pl. adsz 2 fát 1 ércért), amit bárki elfogadhat. A bankkal <strong>4 : 1</strong> arányban cserélhetsz.
+  A part mentén 9 kikötő van: ha házad vagy városod áll a kikötő valamelyik csúcsán, az általános kikötő
+  <strong>3 : 1</strong>, a nyersanyaghoz kötött <strong>2 : 1</strong> arányt ad. A játék automatikusan a
+  legjobb arányodat használja.</p>
+  <h3>🃏 Fejlesztési kártyák</h3>
+  <p>A vásárlás titkos, mások nem látják, mit húztál. Saját körödben bármikor kijátszhatod (dobás előtt is),
+  de a vásárlás körében még nem, és körönként legfeljebb egyet.</p>
+  <ul>
+    <li><strong>⚔️ Lovag (14):</strong> rabló áthelyezése és rablás, eldobás nélkül. 3 kijátszott lovagtól jár a legnagyobb lovagi hatalom (+2 pont), több lovag átveszi.</li>
+    <li><strong>🛣️ Útépítés (2):</strong> 2 ingyen út.</li>
+    <li><strong>💡 Találmány (2):</strong> 2 tetszőleges nyersanyag a bankból.</li>
+    <li><strong>👑 Monopólium (2):</strong> megnevezel egy nyersanyagot, mindenki odaadja az összeset belőle.</li>
+    <li><strong>🏆 Győzelmi pont (5):</strong> rejtett +1 pont, csak te látod; győzelemkor fedődik fel.</li>
+  </ul>
   <h3>🏜️ A sivatag</h3>
   <p>A sivatag nem termel semmit – a rabló is innen indul. A mellette lévő kereszteződések ezért kevésbé értékesek.</p>`;
 
@@ -94,6 +120,9 @@ let lastBotAt = 0;
 let lastDiceKey = null;
 let winnerShownKey = null;
 let pendingRobberTileId = null;
+let discardSelection = {};
+let discardForVersion = null;
+let devChoice = null; // { cardId, mode, picks }
 let tradeSelection = { giveResource:'wood', giveCount:1, wantResource:'ore', wantCount:1, bankGive:'wood', bankWant:'ore' };
 
 const $ = (id) => document.getElementById(id);
@@ -419,14 +448,18 @@ function legalForMode(mode) {
 }
 function modeAvailability(mode) {
   // {enabled, reason}
-  if (!state || state.phase !== 'main') return { enabled: false, reason: 'Építeni a dobás után, a saját körödben lehet.' };
+  const freeRoad = mode === 'road' && state && state.freeRoadsRemaining > 0
+    && (state.phase === 'main' || state.phase === 'roll');
+  if (!state || (state.phase !== 'main' && !freeRoad)) {
+    return { enabled: false, reason: 'Építeni a dobás után, a saját körödben lehet.' };
+  }
   if (!isMyTurn()) return { enabled: false, reason: 'Most ' + playerName(turnPlayerId()) + ' köre van.' };
   if (actionInFlight) return { enabled: false, reason: 'Egy pillanat…' };
   const counts = pieceCounts(viewerId());
   if (counts[mode] >= PIECE_LIMITS[mode]) {
     return { enabled: false, reason: 'Nincs több ' + BUILD_LABEL[mode].toLowerCase() + 'darabod (' + PIECE_LIMITS[mode] + ' a maximum).' };
   }
-  if (!canAfford(COSTS[mode])) return { enabled: false, reason: 'Nincs elég nyersanyagod ' + BUILD_LABEL[mode].toLowerCase() + ' építéséhez.' };
+  if (!freeRoad && !canAfford(COSTS[mode])) return { enabled: false, reason: 'Nincs elég nyersanyagod ' + BUILD_LABEL[mode].toLowerCase() + ' építéséhez.' };
   if (legalForMode(mode).length === 0) {
     return { enabled: false, reason: mode === 'city'
       ? 'Nincs fejleszthető házad.'
@@ -838,15 +871,15 @@ function renderBoard() {
       if (state.phase === 'setup') {
         if (setupStep() === 'house') legalVertices = legalHouseVertices();
         else legalEdges = legalRoadEdges();
-      } else if (state.phase === 'main' && buildMode) {
+      } else if ((state.phase === 'main' || state.phase === 'roll') && buildMode) {
         if (buildMode === 'road') legalEdges = legalRoadEdges();
-        else { legalVertices = legalForMode(buildMode); ghostType = buildMode === 'city' ? 'city' : 'house'; }
+        else if (state.phase === 'main') { legalVertices = legalForMode(buildMode); ghostType = buildMode === 'city' ? 'city' : 'house'; }
       }
     }
     const colors = {};
     players().forEach((pl) => { colors[pl.id] = playerColor(pl); });
     Board3D.update({
-      tiles: b.tiles, vertices: b.vertices, edges: b.edges,
+      tiles: b.tiles, vertices: b.vertices, edges: b.edges, ports: b.ports || [],
       buildings: state.buildings || [], roads: state.roads || [],
       robberTileId: state.robberTileId,
       legalVertices, legalEdges, ghostType,
@@ -887,9 +920,9 @@ function renderBoard() {
     if (state.phase === 'setup') {
       if (setupStep() === 'house') legalVertices = legalHouseVertices();
       else legalEdges = legalRoadEdges();
-    } else if (state.phase === 'main' && buildMode) {
+    } else if ((state.phase === 'main' || state.phase === 'roll') && buildMode) {
       if (buildMode === 'road') legalEdges = legalRoadEdges();
-      else { legalVertices = legalForMode(buildMode); ghostType = buildMode === 'city' ? 'city' : 'house'; }
+      else if (state.phase === 'main') { legalVertices = legalForMode(buildMode); ghostType = buildMode === 'city' ? 'city' : 'house'; }
     }
   }
   const myColor = playerColor(viewer());
@@ -1009,6 +1042,31 @@ function renderBoard() {
       s += '</g>';
     }
     s += '</g>';
+  });
+
+  // kikötők a parton
+  (b.ports || []).forEach((port) => {
+    const e = edgeById(port.edgeId);
+    if (!e) return;
+    const a = projectedVertexById(e.vertexIds[0]);
+    const c = projectedVertexById(e.vertexIds[1]);
+    if (!a || !c) return;
+    const mx = (a.x + c.x) / 2;
+    const my = (a.y + c.y) / 2;
+    const len = Math.hypot(mx, my) || 1;
+    const px = mx + (mx / len) * 30 * u;
+    const py = my + (my / len) * 30 * u;
+    const label = port.ratio + ':1' + (port.resource ? ' ' + RESOURCES[port.resource].icon : '');
+    s += '<g class="port-marker"><title>' + escapeHtml(port.resource
+      ? RESOURCES[port.resource].name + ' kikötő 2:1' : 'Általános kikötő 3:1') + '</title>' +
+      '<line x1="' + f(a.x) + '" y1="' + f(a.y) + '" x2="' + f(px) + '" y2="' + f(py) +
+      '" stroke="#8a5a2b" style="stroke-width:' + f(3 * u) + '" stroke-dasharray="' + f(4 * u) + ' ' + f(3 * u) + '"/>' +
+      '<line x1="' + f(c.x) + '" y1="' + f(c.y) + '" x2="' + f(px) + '" y2="' + f(py) +
+      '" stroke="#8a5a2b" style="stroke-width:' + f(3 * u) + '" stroke-dasharray="' + f(4 * u) + ' ' + f(3 * u) + '"/>' +
+      '<circle cx="' + f(px) + '" cy="' + f(py) + '" r="' + f(17 * u) +
+      '" fill="#fff8e6" stroke="#8a5a2b" style="stroke-width:' + f(2.4 * u) + '"/>' +
+      '<text x="' + f(px) + '" y="' + f(py + 4.5 * u) + '" text-anchor="middle" font-size="' + f(12.5 * u) +
+      '" font-weight="800" fill="#5b3a12">' + escapeHtml(label) + '</text></g>';
   });
 
   // legális út-helyek
@@ -1189,15 +1247,31 @@ function bannerInfo() {
     }
     case 'roll':
       return me
-        ? { cls: '', text: '🎲 Te jössz! Dobj a kockákkal.' }
+        ? {
+          cls: '',
+          text: state.freeRoadsRemaining > 0
+            ? '🛣️ Még ' + state.freeRoadsRemaining + ' ingyen utat építhetsz, utána dobj.'
+            : '🎲 Te jössz! Dobj a kockákkal (fejlesztési kártyát is kijátszhatsz előtte).',
+        }
         : { cls: 'waiting', text: '⏳ ' + who + ' dobásra készül…' };
+    case 'discard': {
+      const required = (state.legal && state.legal.discardRequired) || 0;
+      return required > 0
+        ? { cls: 'robber', text: '🗑️ Hetes! ' + required + ' kártyát kell eldobnod.' }
+        : { cls: 'robber waiting', text: '🗑️ Hetes! Eldobásra várunk a játékosoktól…' };
+    }
     case 'main':
       return me
-        ? { cls: '', text: '🔨 A te köröd: építs, kereskedj, majd zárd le a kört.' }
+        ? {
+          cls: '',
+          text: state.freeRoadsRemaining > 0
+            ? '🛣️ Még ' + state.freeRoadsRemaining + ' ingyen utat építhetsz a táblán.'
+            : '🔨 A te köröd: építs, kereskedj, majd zárd le a kört.',
+        }
         : { cls: 'waiting', text: '⏳ ' + who + ' köre van – épít és kereskedik…' };
     case 'robber':
       return me
-        ? { cls: 'robber', text: '🦹 Hetes! Koppints egy mezőre, ahová a rablót teszed.' }
+        ? { cls: 'robber', text: '🦹 Koppints egy mezőre, ahová a rablót teszed, majd válaszd ki, kitől lopsz.' }
         : { cls: 'robber waiting', text: '🦹 ' + who + ' helyezi át a rablót…' };
     case 'finished': {
       const winner = playerById(state.winnerId);
@@ -1282,16 +1356,20 @@ function renderPlayers() {
       ? '<span class="player-badge">🛤️ leghosszabb út +2</span>'
       : (typeof p.longestRoad === 'number' && p.longestRoad > 0
         ? '<span class="player-badge soft">🛤️ ' + p.longestRoad + '</span>' : '');
+    const armyBadge = p.hasLargestArmy
+      ? '<span class="player-badge badge-army">⚔️ lovagi hatalom +2</span>' : '';
     return '<div class="player-card' + (isCurrent ? ' current' : '') + (isYou ? ' you' : '') +
       '" style="--player-color:' + color + '">' +
       '<span class="player-avatar" aria-hidden="true">' + initial + '</span>' +
       '<div class="pinfo">' +
         '<div class="pname"><span class="name-text">' + escapeHtml(p.name) + '</span>' + playerTags(p) +
           (isCurrent ? '<span class="turn-chip">▶ következik</span>' : '') + '</div>' +
-        '<div class="psub"><span title="Nyersanyagkártyák">🃏 ' + resourceTotal(p) + '</span>' +
+        '<div class="psub"><span title="Nyersanyagkártyák">🎴 ' + resourceTotal(p) + '</span>' +
+          '<span title="Fejlesztési kártyák">🃏 ' + (p.devCardCount || 0) + '</span>' +
+          '<span title="Kijátszott lovagok">⚔️ ' + (p.playedKnights || 0) + '</span>' +
           '<span title="Házak">🏠 ' + counts.house + '</span>' +
           '<span title="Városok">🏰 ' + counts.city + '</span>' +
-          '<span title="Utak">🛤️ ' + counts.road + '</span>' + roadBadge + '</div>' +
+          '<span title="Utak">🛤️ ' + counts.road + '</span>' + roadBadge + armyBadge + '</div>' +
       '</div>' +
       '<div class="pscore"><b>' + (p.points != null ? p.points : 0) + '</b><span>pont</span></div>' +
       '</div>';
@@ -1311,7 +1389,7 @@ function renderHand() {
       '<div class="hcount">' + res[k] + '</div>' +
       '<div class="hname">' + RESOURCES[k].name + '</div>' +
     '</div>').join('');
-  $('costHelper').innerHTML = ['road', 'house', 'city'].map((mode) => {
+  $('costHelper').innerHTML = ['road', 'house', 'city', 'devCard'].map((mode) => {
     const cost = COSTS[mode];
     const ready = canAfford(cost, res);
     const parts = Object.keys(cost).map((k) => {
@@ -1319,7 +1397,7 @@ function renderHand() {
       return '<span class="cost-part ' + (ok ? 'ok' : 'missing') + '">' +
         RESOURCES[k].icon + ' ' + res[k] + '/' + cost[k] + ' ' + RESOURCES[k].name + '</span>';
     }).join('');
-    return '<div class="cost-row"><span class="cost-name">' + BUILD_ICON[mode] + ' ' + BUILD_LABEL[mode] + '</span>' +
+    return '<div class="cost-row"><span class="cost-name">' + (mode === 'devCard' ? '🃏 Fejlesztési kártya' : BUILD_ICON[mode] + ' ' + BUILD_LABEL[mode]) + '</span>' +
       '<span class="cost-parts">' + parts + '</span>' +
       '<span class="cost-state ' + (ready ? 'ready' : 'notready') + '">' +
       (ready ? '✔ megvan' : 'hiányzik') + '</span></div>';
@@ -1345,13 +1423,19 @@ function renderBuild() {
         ? '🏗️ Kezdő ház: koppints egy fénypontra a táblán (ingyen van).'
         : '🛤️ Kezdő út: koppints egy világító szakaszra a házad mellett (ingyen van).')
       : '⏳ Kezdő építkezés zajlik – ' + playerName(turnPlayerId()) + ' jön.';
+  } else if (state.phase === 'discard') {
+    hint = (state.legal.discardRequired || 0) > 0
+      ? '🗑️ Válaszd ki az eldobandó kártyákat a felugró ablakban.'
+      : '🗑️ Eldobásra várunk a játékosoktól…';
   } else if (state.phase === 'robber') {
     hint = isMyTurn()
       ? '🦹 Előbb tedd át a rablót egy másik mezőre a táblán.'
       : '🦹 ' + playerName(turnPlayerId()) + ' helyezi át a rablót.';
   } else if (buildMode && modeAvailability(buildMode).enabled) {
     hint = buildMode === 'road'
-      ? '🛤️ Út mód: koppints egy világító szakaszra a táblán. Újra koppintva kikapcsolod.'
+      ? (state.freeRoadsRemaining > 0
+        ? '🛣️ Ingyen út (' + state.freeRoadsRemaining + ' maradt): koppints egy világító szakaszra.'
+        : '🛤️ Út mód: koppints egy világító szakaszra a táblán. Újra koppintva kikapcsolod.')
       : buildMode === 'house'
         ? '🏠 Ház mód: koppints egy fénypontra a táblán. Újra koppintva kikapcsolod.'
         : '🏰 Város mód: koppints a világító házadra a táblán. Újra koppintva kikapcsolod.';
@@ -1477,26 +1561,119 @@ function updateTradeButtons() {
       (createReason ? ' disabled' : '') + '>Ajánlat küldése</button>' +
     (createReason ? '<p class="trade-note">' + escapeHtml(createReason) + '</p>' : '');
 
+  const bankRates = (state.legal && state.legal.bankRates) || {};
+  const bankRate = bankRates[tradeSelection.bankGive] || 4;
   let bankReason = '';
   if (!myMain) bankReason = state.phase === 'main' ? 'Csak a saját körödben cserélhetsz.' : 'A bankkal a dobás után cserélhetsz.';
   else if (tradeSelection.bankGive === tradeSelection.bankWant) bankReason = 'Válassz másik nyersanyagot, amit kapni szeretnél.';
-  else if ((res[tradeSelection.bankGive] || 0) < 4) bankReason = '4 db ' + RESOURCES[tradeSelection.bankGive].name + ' kell hozzá (neked ' + (res[tradeSelection.bankGive] || 0) + ' van).';
+  else if ((res[tradeSelection.bankGive] || 0) < bankRate) bankReason = bankRate + ' db ' + RESOURCES[tradeSelection.bankGive].name + ' kell hozzá (neked ' + (res[tradeSelection.bankGive] || 0) + ' van).';
 
   $('bankBox').innerHTML =
-    '<div class="bank-head"><div><strong>Bank</strong><span>4 egyforma → 1 választott</span></div><span class="bank-rate">4 : 1</span></div>' +
+    '<div class="bank-head"><div><strong>Bank</strong><span>' + bankRate + ' egyforma → 1 választott' +
+      (bankRate < 4 ? ' (kikötővel)' : '') + '</span></div><span class="bank-rate">' + bankRate + ' : 1</span></div>' +
     '<div class="bank-columns">' +
-      '<section class="bank-side"><h3>Ebből adok 4-et</h3><div class="bank-chip-row">' +
+      '<section class="bank-side"><h3>Ebből adok ' + bankRate + '-et</h3><div class="bank-chip-row">' +
         RES_ORDER.map((k) => bankChip('give', k, k === tradeSelection.bankGive, res[k] || 0)).join('') + '</div></section>' +
       '<div class="trade-flow-arrow" aria-hidden="true">→</div>' +
       '<section class="bank-side"><h3>Ezt kapom</h3><div class="bank-chip-row">' +
         RES_ORDER.map((k) => bankChip('want', k, k === tradeSelection.bankWant, res[k] || 0)).join('') + '</div></section>' +
     '</div>' +
-    '<div class="trade-summary bank-summary">Adsz: <strong>4 ' + RESOURCES[tradeSelection.bankGive].icon + ' ' +
+    '<div class="trade-summary bank-summary">Adsz: <strong>' + bankRate + ' ' + RESOURCES[tradeSelection.bankGive].icon + ' ' +
       escapeHtml(RESOURCES[tradeSelection.bankGive].name) + '</strong><span aria-hidden="true">→</span>Kapsz: <strong>1 ' +
       RESOURCES[tradeSelection.bankWant].icon + ' ' + escapeHtml(RESOURCES[tradeSelection.bankWant].name) + '</strong></div>' +
     '<button class="btn btn-outline btn-block trade-send" id="bankTradeBtn" type="button"' +
       (bankReason ? ' disabled' : '') + '>Csere a bankkal</button>' +
     (bankReason ? '<p class="trade-note">' + escapeHtml(bankReason) + '</p>' : '');
+}
+
+function renderDevCards() {
+  const me = viewer();
+  const cards = (me && me.devCards) || [];
+  const playable = new Set(((state.legal && state.legal.playableDevCardIds) || []).map(String));
+  $('devDeckNote').textContent = 'Pakli: ' + (state.devDeckCount ?? 0) + ' lap';
+  const canBuy = !!(state.legal && state.legal.canBuyDevCard) && !actionInFlight;
+  let buyReason = '';
+  if (!canBuy) {
+    if (state.devDeckCount === 0) buyReason = 'Elfogyott a pakli.';
+    else if (!(state.phase === 'main' && isMyTurn())) buyReason = 'Csak a saját köröd fő fázisában vehetsz.';
+    else buyReason = 'Ára: 1 gyapjú + 1 gabona + 1 érc.';
+  }
+  let html = '<button class="btn btn-amber btn-block" id="buyDevCardBtn" type="button"' +
+    (canBuy ? '' : ' disabled') + '>🃏 Kártya vásárlása (' + costText(COSTS.devCard) + ')</button>' +
+    (buyReason ? '<p class="trade-note">' + escapeHtml(buyReason) + '</p>' : '');
+  if (!cards.length) {
+    html += '<p class="trade-note">Még nincs fejlesztési kártyád. A vásárlás titkos, mások nem látják, mit húztál.</p>';
+  } else {
+    html += '<div class="dev-card-list">' + cards.map((card) => {
+      const meta = DEV_CARDS[card.type] || { icon: '🃏', name: card.type, desc: '' };
+      const isPlayable = playable.has(String(card.id)) && !actionInFlight;
+      let note = '';
+      if (card.type === 'victoryPoint') note = 'Rejtett pont, nem kell kijátszani.';
+      else if (card.boughtTurn === state.turnNumber) note = 'A vásárlás körében még nem játszható ki.';
+      else if (!isPlayable) note = 'Saját körödben játszhatod ki (körönként egyet).';
+      let choice = '';
+      if (devChoice && devChoice.cardId === card.id) {
+        const picks = devChoice.picks;
+        const need = devChoice.mode === 'yearOfPlenty' ? 2 : 1;
+        choice = '<div class="dev-choice"><p>' + (need === 2
+          ? 'Válassz 2 nyersanyagot (ugyanaz kétszer is lehet):'
+          : 'Melyik nyersanyagból veszed el mindenkinek az összeset?') + '</p>' +
+          '<div class="bank-chip-row">' + RES_ORDER.map((k) => {
+            const count = picks.filter((x) => x === k).length;
+            return '<button class="bank-chip' + (count ? ' selected' : '') + '" type="button" data-dev-pick="' + k + '">' +
+              '<span>' + RESOURCES[k].icon + '</span><strong>' + escapeHtml(RESOURCES[k].name) + '</strong>' +
+              (count ? '<small>×' + count + '</small>' : '') + '</button>';
+          }).join('') + '</div>' +
+          '<div class="offer-actions"><button class="btn btn-amber" type="button" data-dev-confirm="' + card.id + '"' +
+            (picks.length === need ? '' : ' disabled') + '>Kijátszom (' + picks.length + '/' + need + ')</button>' +
+          '<button class="btn btn-outline" type="button" data-dev-cancel="1">Mégse</button></div></div>';
+      }
+      return '<div class="dev-card-item">' +
+        '<div class="dev-card-icon">' + meta.icon + '</div>' +
+        '<div class="dev-card-body"><strong>' + escapeHtml(meta.name) + '</strong>' +
+        '<span>' + escapeHtml(meta.desc) + '</span>' +
+        (note ? '<small>' + escapeHtml(note) + '</small>' : '') + '</div>' +
+        (card.type !== 'victoryPoint'
+          ? '<button class="btn btn-outline dev-play-btn" type="button" data-dev-play="' + card.id + '"' +
+            (isPlayable ? '' : ' disabled') + '>Kijátszom</button>'
+          : '') +
+        choice + '</div>';
+    }).join('') + '</div>';
+  }
+  $('devCardsBox').innerHTML = html;
+}
+
+function renderDiscard() {
+  const required = (state.legal && state.legal.discardRequired) || 0;
+  const modal = $('discardModal');
+  if (!required) {
+    modal.hidden = true;
+    discardForVersion = null;
+    return;
+  }
+  if (discardForVersion !== state.version) {
+    discardSelection = {};
+    discardForVersion = state.version;
+  }
+  const res = myResources();
+  const selected = RES_ORDER.reduce((sum, k) => sum + (discardSelection[k] || 0), 0);
+  $('discardText').textContent = 'Hetes dobás! ' + required +
+    ' kártyát kell eldobnod a kezedből. Kiválasztva: ' + selected + ' / ' + required + '.';
+  $('discardList').innerHTML = RES_ORDER.map((k) => {
+    const sel = discardSelection[k] || 0;
+    return '<div class="discard-row"><span>' + RESOURCES[k].icon + ' ' + escapeHtml(RESOURCES[k].name) +
+      ' <small>(neked: ' + res[k] + ')</small></span>' +
+      '<div class="trade-stepper">' +
+      '<button type="button" data-discard-step="' + k + ':-1"' + (sel <= 0 ? ' disabled' : '') + ' aria-label="Kevesebb">−</button>' +
+      '<strong>' + sel + '</strong>' +
+      '<button type="button" data-discard-step="' + k + ':1"' +
+        (sel >= res[k] || selected >= required ? ' disabled' : '') + ' aria-label="Több">+</button>' +
+      '</div></div>';
+  }).join('');
+  const btn = $('discardBtn');
+  btn.disabled = selected !== required || actionInFlight;
+  btn.textContent = '🗑️ ' + required + ' kártya eldobása';
+  modal.hidden = false;
 }
 
 let lastLogSignature = null;
@@ -1567,6 +1744,8 @@ function renderGame() {
   renderHand();
   renderBuild();
   renderTrade();
+  renderDevCards();
+  renderDiscard();
   renderLog();
   renderWinner();
   updateThinking();
@@ -1644,6 +1823,15 @@ async function sendAction(action, opts) {
 function botStepNeeded() {
   if (!state || !isHost()) return null;
   if (state.phase === 'lobby' || state.phase === 'finished') return null;
+
+  if (state.phase === 'discard') {
+    const pendingBot = players().find((p) => p.isBot
+      && state.pendingDiscards && state.pendingDiscards[p.id]);
+    if (pendingBot) {
+      return { playerId: pendingBot.id, reason: 'discard', text: '🤖 ' + pendingBot.name + ' eldob…' };
+    }
+    return null; // emberi játékos eldobására várunk
+  }
 
   const offer = normalizeOffer();
   if (offer) {
@@ -1942,7 +2130,7 @@ function handleBoardPick(kind, rawId) {
     if (!edge) return;
     if (state.phase === 'setup' && setupStep() === 'road') {
       sendAction({ type: 'placeSetupRoad', edgeId: edge.id });
-    } else if (state.phase === 'main' && buildMode === 'road') {
+    } else if ((state.phase === 'main' || state.phase === 'roll') && buildMode === 'road') {
       sendAction({ type: 'buildRoad', edgeId: edge.id });
     }
   }
@@ -2105,6 +2293,62 @@ function bindEvents() {
       }, { successMessage: 'Csere kész a bankkal!' });
     }
   });
+  $('devCardsBox').addEventListener('click', (e) => {
+    if (e.target.closest('#buyDevCardBtn')) {
+      sendAction({ type: 'buyDevCard' }, { successMessage: '🃏 Fejlesztési kártyát vásároltál!' });
+      return;
+    }
+    const pick = e.target.closest('[data-dev-pick]');
+    if (pick && devChoice) {
+      const need = devChoice.mode === 'yearOfPlenty' ? 2 : 1;
+      if (devChoice.picks.length < need) devChoice.picks.push(pick.getAttribute('data-dev-pick'));
+      else if (need === 1) devChoice.picks = [pick.getAttribute('data-dev-pick')];
+      renderDevCards();
+      return;
+    }
+    if (e.target.closest('[data-dev-cancel]')) {
+      devChoice = null;
+      renderDevCards();
+      return;
+    }
+    const confirm = e.target.closest('[data-dev-confirm]');
+    if (confirm && devChoice) {
+      const action = devChoice.mode === 'yearOfPlenty'
+        ? { type: 'playDevCard', cardId: devChoice.cardId, resources: devChoice.picks }
+        : { type: 'playDevCard', cardId: devChoice.cardId, resource: devChoice.picks[0] };
+      devChoice = null;
+      sendAction(action);
+      return;
+    }
+    const play = e.target.closest('[data-dev-play]');
+    if (play && !play.disabled) {
+      const cardId = play.getAttribute('data-dev-play');
+      const card = ((viewer() && viewer().devCards) || []).find((c) => String(c.id) === cardId);
+      if (!card) return;
+      if (card.type === 'yearOfPlenty' || card.type === 'monopoly') {
+        devChoice = { cardId: card.id, mode: card.type, picks: [] };
+        renderDevCards();
+      } else if (card.type === 'roadBuilding') {
+        buildMode = 'road';
+        sendAction({ type: 'playDevCard', cardId: card.id },
+          { successMessage: '🛣️ Építs 2 ingyen utat a táblán!' });
+      } else {
+        sendAction({ type: 'playDevCard', cardId: card.id });
+      }
+    }
+  });
+  $('discardList').addEventListener('click', (e) => {
+    const step = e.target.closest('[data-discard-step]');
+    if (!step || step.disabled) return;
+    const [resource, delta] = step.getAttribute('data-discard-step').split(':');
+    discardSelection[resource] = Math.max(0, (discardSelection[resource] || 0) + Number(delta));
+    renderDiscard();
+  });
+  $('discardBtn').addEventListener('click', () => {
+    const resources = {};
+    for (const k of RES_ORDER) if (discardSelection[k]) resources[k] = discardSelection[k];
+    sendAction({ type: 'discard', resources });
+  });
   $('tradeOfferBox').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-trade-action]');
     if (!btn || btn.disabled) return;
@@ -2125,12 +2369,12 @@ function bindEvents() {
   });
   document.querySelectorAll('.modal-backdrop').forEach((backdrop) => {
     backdrop.addEventListener('click', (e) => {
-      if (e.target === backdrop) backdrop.hidden = true;
+      if (e.target === backdrop && backdrop.id !== 'discardModal') backdrop.hidden = true;
     });
   });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
-      document.querySelectorAll('.modal-backdrop').forEach((m) => { m.hidden = true; });
+      document.querySelectorAll('.modal-backdrop').forEach((m) => { if (m.id !== 'discardModal') m.hidden = true; });
     }
   });
   $('victimList').addEventListener('click', (e) => {

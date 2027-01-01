@@ -139,6 +139,32 @@
     return tex;
   }
 
+  var PORT_ICONS = { wood: '🌲', clay: '🧱', grain: '🌾', wool: '🐑', ore: '⛰️' };
+  function portTexture(port) {
+    var cv = makeCanvas(256), c = cv[0], g = cv[1];
+    g.fillStyle = '#fdf6df'; g.fillRect(0, 0, 256, 256);
+    var grad = g.createRadialGradient(108, 96, 20, 128, 128, 150);
+    grad.addColorStop(0, 'rgba(255,255,255,.95)'); grad.addColorStop(1, 'rgba(160,120,70,.5)');
+    g.fillStyle = grad; g.fillRect(0, 0, 256, 256);
+    g.strokeStyle = '#8a5a2b'; g.lineWidth = 14;
+    g.beginPath(); g.arc(128, 128, 110, 0, 7); g.stroke();
+    g.fillStyle = '#5b3a12'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    if (port.resource) {
+      g.font = '76px "Segoe UI Emoji","Apple Color Emoji",sans-serif';
+      g.fillText(PORT_ICONS[port.resource] || '', 128, 84);
+      g.font = '900 82px "Avenir Next","Segoe UI",system-ui,sans-serif';
+      g.fillText(port.ratio + ':1', 128, 172);
+    } else {
+      g.font = '64px "Segoe UI Emoji","Apple Color Emoji",sans-serif';
+      g.fillText('⚓', 128, 82);
+      g.font = '900 82px "Avenir Next","Segoe UI",system-ui,sans-serif';
+      g.fillText(port.ratio + ':1', 128, 172);
+    }
+    var tex = new THREE.CanvasTexture(c);
+    tex.encoding = THREE.sRGBEncoding; tex.anisotropy = 8;
+    return tex;
+  }
+
   /* ---------- terepelemek ---------- */
   function scatterInHex(rnd, count, maxR, minCenter) {
     var pts = [], guard = 0;
@@ -380,6 +406,40 @@
         token.rotation.y = Math.PI / 2;
         staticGroup.add(token);
       }
+    });
+    // kikötők: móló a parttól a tábláig, jelölés a két használható csúcson
+    (data.ports || []).forEach(function (port) {
+      var ends = edgeEnds[port.edgeId];
+      if (!ends) return;
+      var a = ends[0], b = ends[1];
+      var mx = (a.x + b.x) / 2, mz = (a.y + b.y) / 2;
+      var mlen = Math.hypot(mx, mz) || 1;
+      var sx = mx + (mx / mlen) * 0.66, sz = mz + (mz / mlen) * 0.66;
+      var woodMat = mat('#8a5a2c');
+      [a, b].forEach(function (v) {
+        var dx = sx - v.x, dz = sz - v.y;
+        var len = Math.hypot(dx, dz);
+        var dock = shadowed(new THREE.Mesh(new THREE.BoxGeometry(len, 0.07, 0.17), woodMat));
+        dock.position.set((v.x + sx) / 2, -0.14, (v.y + sz) / 2);
+        dock.rotation.y = -Math.atan2(dz, dx);
+        staticGroup.add(dock);
+        var post = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 0.34, 8), mat('#6b4423')));
+        post.position.set(v.x, 0.02, v.y);
+        staticGroup.add(post);
+        var cap = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), mat('#ffd34d'));
+        cap.position.set(v.x, 0.22, v.y);
+        staticGroup.add(cap);
+      });
+      var signTop = new THREE.MeshStandardMaterial({ map: portTexture(port), roughness: 0.55 });
+      var sign = shadowed(new THREE.Mesh(
+        new THREE.CylinderGeometry(0.34, 0.35, 0.08, 28),
+        [mat('#8a5a2b'), signTop, mat('#e8d9ae')]));
+      sign.position.set(sx, -0.04, sz);
+      sign.rotation.y = Math.PI / 2;
+      staticGroup.add(sign);
+      var signPost = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.42, 8), mat('#6b4423')));
+      signPost.position.set(sx, -0.28, sz);
+      staticGroup.add(signPost);
     });
     // dísz: sziklák és vitorlás a tengerben
     [[-6.4, -3.4, 0.5], [6.8, -2.2, 0.38], [5.9, 4.6, 0.3]].forEach(function (p) {
@@ -702,7 +762,8 @@
       if (a && b) edgeEnds[e.id] = [a, b];
     });
     (data.tiles || []).forEach(function (t) { tilePos[t.id] = t; });
-    var sig = data.tiles.map(function (t) { return t.id + ':' + t.resource + ':' + t.number; }).join('|');
+    var sig = data.tiles.map(function (t) { return t.id + ':' + t.resource + ':' + t.number; }).join('|')
+      + '#' + (data.ports || []).map(function (p) { return p.edgeId + ':' + p.ratio + ':' + p.resource; }).join('|');
     if (sig !== boardSig) { boardSig = sig; buildStatic(data); dynamicSig = ''; }
     var dsig = JSON.stringify([
       data.buildings, data.roads, data.robberTileId, data.legalVertices,

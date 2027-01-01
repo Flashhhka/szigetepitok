@@ -212,25 +212,28 @@ test('akció: indítás, verzióütközés 409 állapottal, érvénytelen akció
   assert.equal(started.status, 200);
   assert.equal(started.json.state.phase, 'setup');
   assert.equal(started.json.state.version, version + 1);
-  assert.ok(started.json.state.legal.setupHouseVertexIds.length > 0);
-
-  const vertexId = started.json.state.legal.setupHouseVertexIds[0];
-  const placed = await call(env, `/api/rooms/${code}/action`, {
-    method: 'POST',
-    token,
-    body: {
-      expectedVersion: started.json.state.version,
-      action: { type: 'placeSetupHouse', vertexId },
-    },
-  });
-  assert.equal(placed.status, 200);
-  assert.equal(placed.json.state.buildings.length, 1);
-  assert.equal(placed.json.state.setup.step, 'road');
+  // A kezdőt kockadobás dönti el: legális hely csak a soron lévőnek jár.
+  const hostIsCurrent = started.json.state.currentPlayerId === started.json.state.viewerPlayerId;
+  assert.equal(started.json.state.legal.setupHouseVertexIds.length > 0, hostIsCurrent);
+  if (hostIsCurrent) {
+    const vertexId = started.json.state.legal.setupHouseVertexIds[0];
+    const placed = await call(env, `/api/rooms/${code}/action`, {
+      method: 'POST',
+      token,
+      body: {
+        expectedVersion: started.json.state.version,
+        action: { type: 'placeSetupHouse', vertexId },
+      },
+    });
+    assert.equal(placed.status, 200);
+    assert.equal(placed.json.state.buildings.length, 1);
+    assert.equal(placed.json.state.setup.step, 'road');
+  }
 
   const invalid = await call(env, `/api/rooms/${code}/action`, {
     method: 'POST',
     token,
-    body: { expectedVersion: placed.json.state.version, action: { type: 'roll' } },
+    body: { expectedVersion: started.json.state.version + (hostIsCurrent ? 1 : 0), action: { type: 'roll' } },
   });
   assert.equal(invalid.status, 409);
   assert.match(invalid.json.error, /dobhatsz/);
@@ -252,11 +255,17 @@ test('botStep API-n keresztül solo játékban', async () => {
     state = res.json.state;
   }
 
+  // A kezdőt kockadobás dönti el: botok lépnek, amíg a host sorra nem kerül.
+  let guard = 0;
+  while (state.currentPlayerId !== state.viewerPlayerId && guard++ < 10) {
+    await act({ type: 'botStep' });
+    assert.ok(state.botThinking);
+  }
+  assert.equal(state.currentPlayerId, state.viewerPlayerId);
+  const buildingsBefore = state.buildings.length;
   await act({ type: 'placeSetupHouse', vertexId: state.legal.setupHouseVertexIds[0] });
   await act({ type: 'placeSetupRoad', edgeId: state.legal.setupRoadEdgeIds[0] });
-  await act({ type: 'botStep' });
-  assert.ok(state.botThinking);
-  assert.equal(state.buildings.length, 2);
+  assert.equal(state.buildings.length, buildingsBefore + 1);
 });
 
 test('rate limit: túl sok szobalétrehozás 429', async () => {

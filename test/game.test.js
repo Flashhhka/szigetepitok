@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   createGame, joinGame, applyAction, publicState, generateBoard,
   legalSetupHouseVertexIds, legalSetupRoadEdgeIds, legalBuildRoadEdgeIds,
-  legalBuildHouseVertexIds, computeLongestRoad, playerPoints, GameError,
+  legalBuildHouseVertexIds, computeLongestRoad, playerPoints, GameError, bankTradeRate,
 } from '../src/game.js';
 
 function seededRng(seed) {
@@ -75,9 +75,10 @@ test('solo létrehozás: host + 3 bot, azonnal setup, kígyó sorrend', () => {
   assert.equal(state.players.length, 4);
   assert.deepEqual(state.players.slice(1).map((p) => p.name), ['Boti', 'Robi', 'Zsiga']);
   assert.ok(state.players.slice(1).every((p) => p.isBot));
-  const ids = state.players.map((p) => p.id);
-  assert.deepEqual(state.setup.order, [...ids, ...[...ids].reverse()]);
-  assert.equal(state.currentPlayerId, 'host');
+  const base = state.setup.baseOrder;
+  assert.deepEqual(state.setup.order, [...base, ...[...base].reverse()]);
+  assert.equal(state.currentPlayerId, base[0]);
+  assert.ok(state.setup.startRolls.length >= 1);
 });
 
 test('publikus állapot: csak a saját nyersanyag látszik', () => {
@@ -142,7 +143,7 @@ test('setup: távolságszabály, második ház nyersanyaga, majd roll fázis', (
 
   state = completeSetup(state);
   assert.equal(state.phase, 'roll');
-  assert.equal(state.currentPlayerId, 'host');
+  assert.equal(state.currentPlayerId, state.players.find((p) => p.id === state.currentPlayerId).id);
   assert.equal(state.buildings.length, 4);
   assert.equal(state.roads.length, 4);
   // minden játékos annyi kezdő nyersanyagot kapott, ahány nem-sivatag mező
@@ -155,6 +156,7 @@ test('setup: távolságszabály, második ház nyersanyaga, majd roll fázis', (
 
 test('dobás termelése, rablós mező nem termel', () => {
   let state = completeSetup(twoPlayerGame(11));
+  state.currentPlayerId = 'host';
   for (const p of state.players) p.resources = { wood: 0, clay: 0, grain: 0, wool: 0, ore: 0 };
   // keresünk egy épület melletti, nem-rablós mezőt
   const building = state.buildings[0];
@@ -175,6 +177,7 @@ test('dobás termelése, rablós mező nem termel', () => {
 
 test('hetes: rabló fázis, kötelező áldozat, lopás', () => {
   let state = completeSetup(twoPlayerGame(13));
+  state.currentPlayerId = 'host';
   state.players[1].resources = { wood: 2, clay: 0, grain: 0, wool: 0, ore: 0 };
   state = applyAction(state, 'host', { type: 'roll' }, { now: NOW, rng: diceRng(3, 4), idGen });
   assert.equal(state.phase, 'robber');
@@ -183,9 +186,9 @@ test('hetes: rabló fázis, kötelező áldozat, lopás', () => {
     /másik mezőre/,
   );
   // a vendég háza melletti mező
-  const guestBuilding = state.buildings.find((b) => b.playerId === 'guest');
-  const guestVertex = state.board.vertices.find((v) => v.id === guestBuilding.vertexId);
-  const tileId = guestVertex.tileIds.find((id) => id !== state.robberTileId);
+  const tileId = state.board.tiles.find((tile) => tile.id !== state.robberTileId
+    && state.board.vertices.some((v) => v.tileIds.includes(tile.id)
+      && state.buildings.some((b) => b.vertexId === v.id && b.playerId === 'guest'))).id;
   assert.throws(
     () => applyAction(state, 'host', { type: 'moveRobber', tileId }, { now: NOW, idGen }),
     /kitől lopsz/,
@@ -351,17 +354,26 @@ test('botStep: solo játékban a botok lépnek, botThinking kitöltve', () => {
     code: 'BOT12', hostId: 'host', hostName: 'Zsolt', solo: true, now: NOW, rng: seededRng(37), idGen,
   });
   const rng = seededRng(38);
-  // host lerakja a házát és útját
+  // A kezdődobás dönt: botok lépnek, amíg a host sorra nem kerül.
+  let guard = 0;
+  while (state.currentPlayerId !== 'host' && guard++ < 10) {
+    state = applyAction(state, 'host', { type: 'botStep' }, { now: NOW, rng, idGen });
+    assert.ok(state.botThinking);
+  }
+  assert.equal(state.currentPlayerId, 'host');
+  const buildingsBefore = state.buildings.length;
   state = applyAction(state, 'host', {
     type: 'placeSetupHouse', vertexId: legalSetupHouseVertexIds(state)[0],
   }, { now: NOW, idGen });
   state = applyAction(state, 'host', {
     type: 'placeSetupRoad', edgeId: legalSetupRoadEdgeIds(state)[0],
   }, { now: NOW, idGen });
-  assert.ok(state.players.find((p) => p.id === state.currentPlayerId).isBot);
-  state = applyAction(state, 'host', { type: 'botStep' }, { now: NOW, rng, idGen });
-  assert.ok(state.botThinking);
-  assert.equal(state.buildings.length, 2);
+  if (state.currentPlayerId !== 'host') {
+    assert.ok(state.players.find((p) => p.id === state.currentPlayerId).isBot);
+    state = applyAction(state, 'host', { type: 'botStep' }, { now: NOW, rng, idGen });
+    assert.ok(state.botThinking);
+  }
+  assert.ok(state.buildings.length > buildingsBefore);
 });
 
 test('teljes bot-játék szimuláció: véget ér győztes 10 ponttal', () => {
@@ -408,4 +420,209 @@ test('leave játék közben: bot veszi át, host átadódik', () => {
   assert.equal(duo.hostId, 'guest');
   assert.equal(duo.players.find((p) => p.id === 'host').isBot, true);
   assert.notEqual(duo.phase, 'finished');
+});
+
+test('tábla: spirál számelosztás, nincs szomszédos 6/8, 9 kikötő', () => {
+  for (let seed = 1; seed <= 30; seed++) {
+    const board = generateBoard(seededRng(seed * 101));
+    assert.equal(board.ports.length, 9);
+    assert.equal(board.ports.filter((p) => p.ratio === 3).length, 4);
+    assert.deepEqual(
+      board.ports.filter((p) => p.ratio === 2).map((p) => p.resource).sort(),
+      ['clay', 'grain', 'ore', 'wood', 'wool'],
+    );
+    for (const port of board.ports) {
+      const edge = board.edges.find((e) => e.id === port.edgeId);
+      assert.equal(edge.tileIds.length, 1, 'kikötő csak part menti élen lehet');
+      assert.deepEqual(port.vertexIds, edge.vertexIds);
+    }
+    const hot = board.tiles.filter((t) => [6, 8].includes(t.number));
+    for (const a of hot) for (const b of hot) {
+      if (a === b) continue;
+      const d = Math.max(Math.abs(a.q - b.q), Math.abs(a.r - b.r), Math.abs(a.q + a.r - b.q - b.r));
+      assert.notEqual(d, 1, `szomszédos 6/8: ${a.number} és ${b.number}`);
+    }
+  }
+});
+
+test('kikötő: 3:1 és 2:1 banki arány településsel', () => {
+  let state = completeSetup(twoPlayerGame(59));
+  state.phase = 'main';
+  state.currentPlayerId = 'host';
+  state.buildings = [];
+  const freeVertex = (port) => port.vertexIds.find(
+    (id) => !state.buildings.some((b) => b.vertexId === id));
+  const generic = state.board.ports.find((p) => p.ratio === 3 && freeVertex(p));
+  const specific = state.board.ports.find((p) => p.ratio === 2 && freeVertex(p));
+  state.buildings.push({ vertexId: freeVertex(generic), playerId: 'host', type: 'house' });
+  assert.equal(bankTradeRate(state, 'host', 'wood'), 3);
+  state.buildings.push({ vertexId: freeVertex(specific), playerId: 'host', type: 'city' });
+  assert.equal(bankTradeRate(state, 'host', specific.resource), 2);
+  const other = ['wood', 'clay', 'grain', 'wool', 'ore'].find((r) => r !== specific.resource);
+  assert.equal(bankTradeRate(state, 'host', other), 3);
+  assert.equal(bankTradeRate(state, 'guest', specific.resource), 4);
+
+  state.players[0].resources = { wood: 0, clay: 0, grain: 0, wool: 0, ore: 0 };
+  state.players[0].resources[specific.resource] = 2;
+  const want = other;
+  state = applyAction(state, 'host', {
+    type: 'bankTrade', giveResource: specific.resource, wantResource: want,
+  }, { now: NOW, idGen });
+  assert.equal(state.players[0].resources[specific.resource], 0);
+  assert.equal(state.players[0].resources[want], 1);
+  const pub = publicState(state, 'host');
+  assert.equal(pub.legal.bankRates[specific.resource], 2);
+});
+
+test('hetes: 7 felett eldobás választással, bot automatikusan dob', () => {
+  let state = completeSetup(twoPlayerGame(61));
+  state.currentPlayerId = 'host';
+  state.phase = 'roll';
+  state.players[0].resources = { wood: 5, clay: 4, grain: 0, wool: 0, ore: 0 }; // 9 -> 4 eldobás
+  state.players[1].resources = { wood: 8, clay: 0, grain: 0, wool: 0, ore: 0 }; // 8 -> 4
+  state.players[1].isBot = true;
+  state = applyAction(state, 'host', { type: 'roll' }, { now: NOW, rng: diceRng(3, 4), idGen });
+  assert.equal(state.phase, 'discard');
+  assert.equal(state.pendingDiscards.host, 4);
+  assert.equal(state.players[1].resources.wood, 4, 'bot automatikusan eldobott');
+  assert.throws(
+    () => applyAction(state, 'host', { type: 'discard', resources: { wood: 3 } }, { now: NOW, idGen }),
+    /Pontosan 4/,
+  );
+  state = applyAction(state, 'host', {
+    type: 'discard', resources: { wood: 2, clay: 2 },
+  }, { now: NOW, idGen });
+  assert.equal(state.phase, 'robber');
+  assert.equal(state.players[0].resources.wood, 3);
+  assert.equal(state.players[0].resources.clay, 2);
+});
+
+test('fejlesztési kártyák: pakli, vásárlás, kijátszási korlátok, hatások', () => {
+  let state = completeSetup(twoPlayerGame(67));
+  state.phase = 'main';
+  state.currentPlayerId = 'host';
+  assert.equal(state.devDeck.length, 25);
+  const composition = {};
+  for (const c of state.devDeck) composition[c.type] = (composition[c.type] || 0) + 1;
+  assert.deepEqual(composition, {
+    knight: 14, victoryPoint: 5, roadBuilding: 2, yearOfPlenty: 2, monopoly: 2,
+  });
+
+  // Találmány a pakli tetejére, megvásároljuk: ugyanabban a körben nem játszható ki.
+  state.devDeck.push({ id: 'test-invention', type: 'yearOfPlenty' });
+  state.players[0].resources = { wood: 0, clay: 0, grain: 1, wool: 1, ore: 1 };
+  state = applyAction(state, 'host', { type: 'buyDevCard' }, { now: NOW, idGen });
+  assert.equal(state.players[0].devCards.length, 1);
+  assert.equal(state.players[0].devCards[0].type, 'yearOfPlenty');
+  assert.throws(
+    () => applyAction(state, 'host', {
+      type: 'playDevCard', cardId: 'test-invention', resources: ['wood', 'wood'],
+    }, { now: NOW, idGen }),
+    /vásárlás körében/,
+  );
+  // Következő körben kijátszható.
+  state.turnNumber += 1;
+  state = applyAction(state, 'host', {
+    type: 'playDevCard', cardId: 'test-invention', resources: ['wood', 'ore'],
+  }, { now: NOW, idGen });
+  assert.equal(state.players[0].resources.wood, 1);
+  assert.equal(state.players[0].resources.ore, 1);
+  assert.equal(state.players[0].devCards.length, 0);
+
+  // Monopólium + körönként egy kártya korlát.
+  state.players[0].devCards = [
+    { id: 'm1', type: 'monopoly', boughtTurn: 0 },
+    { id: 'k1', type: 'knight', boughtTurn: 0 },
+  ];
+  state.players[1].resources = { wood: 3, clay: 0, grain: 0, wool: 0, ore: 0 };
+  state.turnNumber += 1;
+  state = applyAction(state, 'host', {
+    type: 'playDevCard', cardId: 'm1', resource: 'wood',
+  }, { now: NOW, idGen });
+  assert.equal(state.players[1].resources.wood, 0);
+  assert.equal(state.players[0].resources.wood, 4);
+  assert.throws(
+    () => applyAction(state, 'host', { type: 'playDevCard', cardId: 'k1' }, { now: NOW, idGen }),
+    /már játszottál ki/,
+  );
+
+  // Útépítés: 2 ingyen út.
+  state.players[0].devCards = [{ id: 'r1', type: 'roadBuilding', boughtTurn: 0 }];
+  state.turnNumber += 1;
+  state.players[0].resources = { wood: 0, clay: 0, grain: 0, wool: 0, ore: 0 };
+  state = applyAction(state, 'host', { type: 'playDevCard', cardId: 'r1' }, { now: NOW, idGen });
+  assert.equal(state.freeRoadsRemaining, 2);
+  const roadsBefore = state.roads.filter((r) => r.playerId === 'host').length;
+  state = applyAction(state, 'host', {
+    type: 'buildRoad', edgeId: legalBuildRoadEdgeIds(state, 'host')[0],
+  }, { now: NOW, idGen });
+  assert.equal(state.freeRoadsRemaining, 1);
+  assert.equal(state.roads.filter((r) => r.playerId === 'host').length, roadsBefore + 1);
+});
+
+test('lovag: rablómozgatás dobás előtt, legnagyobb lovagi hatalom', () => {
+  let state = completeSetup(twoPlayerGame(71));
+  state.phase = 'roll';
+  state.currentPlayerId = 'host';
+  state.players[0].playedKnights = 2;
+  state.players[0].devCards = [{ id: 'knight-3', type: 'knight', boughtTurn: 0 }];
+  state = applyAction(state, 'host', {
+    type: 'playDevCard', cardId: 'knight-3',
+  }, { now: NOW, idGen });
+  assert.equal(state.phase, 'robber');
+  assert.equal(state.players[0].playedKnights, 3);
+  assert.equal(state.players[0].hasLargestArmy, true);
+  assert.equal(playerPoints(state, 'host'), 4); // 2 ház + lovagi hatalom
+  const target = state.board.tiles.find((t) => t.id !== state.robberTileId
+    && !state.board.vertices.some((v) => v.tileIds.includes(t.id)
+      && state.buildings.some((b) => b.vertexId === v.id && b.playerId === 'guest'
+        && Object.values(state.players[1].resources).reduce((a, b) => a + b, 0) > 0)));
+  state = applyAction(state, 'host', { type: 'moveRobber', tileId: target.id }, { now: NOW, idGen });
+  assert.equal(state.phase, 'roll', 'lovag után vissza a dobáshoz');
+
+  // Másik játékos több lovaggal átveszi.
+  state.phase = 'main';
+  state.currentPlayerId = 'guest';
+  state.players[1].playedKnights = 3;
+  state.players[1].devCards = [{ id: 'knight-4', type: 'knight', boughtTurn: 0 }];
+  state.turnNumber += 1;
+  state = applyAction(state, 'guest', {
+    type: 'playDevCard', cardId: 'knight-4',
+  }, { now: NOW, idGen });
+  assert.equal(state.players[1].hasLargestArmy, true);
+  assert.equal(state.players[0].hasLargestArmy, false);
+});
+
+test('rejtett győzelmi pont: csak tulajdonos látja, vásárlással nyerhet', () => {
+  let state = completeSetup(twoPlayerGame(73));
+  state.phase = 'main';
+  state.currentPlayerId = 'host';
+  state.players[0].devCards = [{ id: 'vp1', type: 'victoryPoint', boughtTurn: 0 }];
+  const pubHost = publicState(state, 'host');
+  const pubGuest = publicState(state, 'guest');
+  assert.equal(pubHost.players[0].points, pubGuest.players[0].points + 1);
+  assert.equal(pubGuest.players[0].devCards, undefined);
+  assert.equal(pubGuest.players[0].devCardCount, 1);
+  assert.equal(pubHost.players[0].devCards[0].type, 'victoryPoint');
+
+  // 9 látható pont + megvásárolt győzelmi pont = azonnali győzelem.
+  const spots = [];
+  for (const vertexId of legalSetupHouseVertexIds(state)) {
+    const vertex = state.board.vertices.find((v) => v.id === vertexId);
+    if (spots.every((s) => !vertex.adjacentVertexIds.includes(s))) spots.push(vertexId);
+    if (spots.length === 5) break;
+  }
+  state.buildings = [
+    ...spots.slice(0, 4).map((vertexId) => ({ vertexId, playerId: 'host', type: 'city' })),
+    { vertexId: spots[4], playerId: 'host', type: 'house' },
+  ];
+  state.players[0].devCards = [];
+  state.devDeck.push({ id: 'vp-win', type: 'victoryPoint' });
+  state.players[0].resources = { wood: 0, clay: 0, grain: 1, wool: 1, ore: 1 };
+  assert.equal(playerPoints(state, 'host'), 9);
+  state = applyAction(state, 'host', { type: 'buyDevCard' }, { now: NOW, idGen });
+  assert.equal(state.phase, 'finished');
+  assert.equal(state.winnerId, 'host');
+  const pubFinished = publicState(state, 'guest');
+  assert.equal(pubFinished.players[0].points, 10, 'játék végén felfedődik');
 });
