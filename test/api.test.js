@@ -46,6 +46,9 @@ class FakeStatement {
 
   async run() {
     const { db, sql, args } = this;
+    if (sql.startsWith('CREATE TABLE IF NOT EXISTS') || sql.startsWith('CREATE INDEX IF NOT EXISTS')) {
+      return { meta: { changes: 0 } };
+    }
     if (sql.startsWith('INSERT INTO rooms')) {
       const [code, state_json, version, host_player_id, phase, created_at, updated_at] = args;
       if (db.rooms.has(code)) throw new Error('UNIQUE constraint failed: rooms.code');

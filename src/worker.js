@@ -13,6 +13,59 @@ const RATE_WINDOW_MS = 60 * 1000;
 const RATE_LIMITS = { create: 30, join: 60, action: 600 };
 const MAX_BODY_BYTES = 16 * 1024;
 
+// Az első éles telepítéskor a D1 adatbázis a Worker telepítése közben jön
+// létre, ezért a migráció önmagában nem elég: a Worker az első API-híváskor
+// biztonságosan létrehozza a hiányzó táblákat is.
+const SCHEMA_STATEMENTS = [
+  `CREATE TABLE IF NOT EXISTS rooms (
+     code TEXT PRIMARY KEY,
+     state_json TEXT NOT NULL,
+     version INTEGER NOT NULL,
+     host_player_id TEXT,
+     phase TEXT NOT NULL,
+     created_at INTEGER NOT NULL,
+     updated_at INTEGER NOT NULL
+   )`,
+  `CREATE TABLE IF NOT EXISTS players (
+     player_id TEXT PRIMARY KEY,
+     room_code TEXT NOT NULL REFERENCES rooms(code) ON DELETE CASCADE,
+     token_hash TEXT,
+     name TEXT NOT NULL,
+     is_bot INTEGER NOT NULL DEFAULT 0,
+     created_at INTEGER NOT NULL
+   )`,
+  'CREATE INDEX IF NOT EXISTS idx_players_room ON players(room_code)',
+  'CREATE INDEX IF NOT EXISTS idx_players_token ON players(room_code, token_hash)',
+  'CREATE INDEX IF NOT EXISTS idx_rooms_updated ON rooms(updated_at)',
+  `CREATE TABLE IF NOT EXISTS rate_limits (
+     bucket_key TEXT NOT NULL,
+     window_start INTEGER NOT NULL,
+     count INTEGER NOT NULL DEFAULT 0,
+     PRIMARY KEY (bucket_key, window_start)
+   )`,
+  'CREATE INDEX IF NOT EXISTS idx_rate_limits_window ON rate_limits(window_start)',
+];
+
+const schemaReadyByDb = new WeakMap();
+
+async function ensureSchema(env) {
+  let ready = schemaReadyByDb.get(env.DB);
+  if (!ready) {
+    ready = (async () => {
+      for (const sql of SCHEMA_STATEMENTS) {
+        await env.DB.prepare(sql).run();
+      }
+    })();
+    schemaReadyByDb.set(env.DB, ready);
+  }
+  try {
+    await ready;
+  } catch (err) {
+    schemaReadyByDb.delete(env.DB);
+    throw err;
+  }
+}
+
 function jsonResponse(body, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
@@ -137,6 +190,7 @@ async function authenticate(env, request, code) {
 }
 
 export async function cleanupOldRooms(env, now = Date.now()) {
+  await ensureSchema(env);
   const ttlDays = Number(env?.ROOM_TTL_DAYS);
   const safeTtlDays = Number.isFinite(ttlDays) && ttlDays > 0
     ? Math.min(ttlDays, 365)
@@ -288,6 +342,7 @@ export async function handleRequest(request, env, ctx) {
     if (!env || !env.DB) return errorResponse('A szerver nincs megfelelően beállítva (hiányzó DB).', 500);
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/+$/, '') || '/';
+    await ensureSchema(env);
 
     if (path === '/api/rooms') {
       if (request.method !== 'POST') return errorResponse('Ez a művelet nem támogatott.', 405);

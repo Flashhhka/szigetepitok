@@ -131,7 +131,7 @@ Helyi fejlesztéshez a `.dev.vars.example` alapján készíthetsz `.dev.vars` f�
 2. Cloudflare Dashboard → **Workers & Pages** → **Create** → **Import a repository**.
 3. Válaszd ki a tárhelyet.
 4. Build command: `npm run check` vagy hagyd üresen.
-5. Deploy command: `npm run deploy`. Ez minden telepítéskor először lefuttatja a még hiányzó D1-migrációkat, utána telepíti a Workert.
+5. Deploy command: `npm run deploy`. Ez telepíti a Workert, majd lefuttatja a még hiányzó D1-migrációkat. A Worker az első API-híváskor a hiányzó táblákat is létrehozza, ezért az első, automatikus D1-létrehozással járó telepítésnél sem marad üres az adatbázis.
 6. A `wrangler.jsonc` szándékosan nem tartalmaz `database_id` értéket: az első Cloudflare-telepítéskor a Wrangler automatikusan létrehozza és beköti a `szigetepitok-db` D1 adatbázist. Ezután minden `main` ágra történő feltöltés automatikusan települ.
 
 ## Üzemeltetés
