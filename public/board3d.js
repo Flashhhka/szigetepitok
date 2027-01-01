@@ -8,6 +8,7 @@
   var renderer = null, scene = null, camera = null;
   var staticGroup = null, dynamicGroup = null, ghostGroup = null;
   var hitMeshes = [];
+  var buildingGroups = [], hoveredBuilding = null;
   var pulseMeshes = [];
   var waterTex = null, foamGroup = null, robberGroup = null;
   var onPick = null, onZoomLabel = null;
@@ -115,14 +116,22 @@
     return tex;
   }
   var tokenTexCache = {};
-  function tokenTexture(number) {
-    if (tokenTexCache[number]) return tokenTexCache[number];
+  function tokenTexture(number, round) {
+    var key = number + (round ? 'r' : '');
+    if (tokenTexCache[key]) return tokenTexCache[key];
     var cv = makeCanvas(256), c = cv[0], g = cv[1];
     var hot = number === 6 || number === 8;
-    g.fillStyle = '#fdf6df'; g.fillRect(0, 0, 256, 256);
+    if (round) {
+      g.beginPath(); g.arc(128, 128, 124, 0, 7);
+      g.fillStyle = '#fdf6df'; g.fill();
+    } else {
+      g.fillStyle = '#fdf6df'; g.fillRect(0, 0, 256, 256);
+    }
     var grad = g.createRadialGradient(108, 96, 20, 128, 128, 150);
     grad.addColorStop(0, 'rgba(255,255,255,.9)'); grad.addColorStop(1, 'rgba(214,178,110,.55)');
-    g.fillStyle = grad; g.fillRect(0, 0, 256, 256);
+    g.fillStyle = grad;
+    if (round) { g.beginPath(); g.arc(128, 128, 124, 0, 7); g.fill(); }
+    else g.fillRect(0, 0, 256, 256);
     g.strokeStyle = hot ? '#d92c1e' : '#b98a3e'; g.lineWidth = 13;
     g.beginPath(); g.arc(128, 128, 112, 0, 7); g.stroke();
     g.fillStyle = hot ? '#d92c1e' : '#4a2c08';
@@ -135,7 +144,7 @@
     }
     var tex = new THREE.CanvasTexture(c);
     tex.encoding = THREE.sRGBEncoding; tex.anisotropy = 8;
-    tokenTexCache[number] = tex;
+    tokenTexCache[key] = tex;
     return tex;
   }
 
@@ -437,6 +446,14 @@
         token.position.set(tile.x, TOP_Y + 0.07, tile.y);
         token.rotation.y = Math.PI / 2;
         staticGroup.add(token);
+        // Lebegő számjelvény: mindig olvasható, ház/fa nem takarhatja ki.
+        var badge = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: tokenTexture(tile.number, true), depthTest: false, transparent: true,
+        }));
+        badge.scale.set(0.44, 0.44, 1);
+        badge.position.set(tile.x, TOP_Y + 0.34, tile.y);
+        badge.renderOrder = 30;
+        staticGroup.add(badge);
       }
     });
     // kikötők: móló a parttól a tábláig, jelölés a két használható csúcson
@@ -500,7 +517,7 @@
   function buildDynamic(data) {
     disposeGroup(dynamicGroup);
     dynamicGroup = new THREE.Group();
-    hitMeshes = []; pulseMeshes = []; robberGroup = null;
+    hitMeshes = []; pulseMeshes = []; robberGroup = null; buildingGroups = []; hoveredBuilding = null;
     var colors = data.colors || {};
     (data.roads || []).forEach(function (r) {
       var ends = edgeEnds[r.edgeId]; if (!ends) return;
@@ -511,6 +528,8 @@
       var house = buildHouse(colors[b.playerId] || '#999999', b.type === 'city', false);
       house.position.set(p.x, TOP_Y, p.y);
       house.rotation.y = Math.atan2(p.x, p.y) * 0.35;
+      house.traverse(function (o) { o.userData.buildingGroup = house; });
+      buildingGroups.push(house);
       dynamicGroup.add(house);
     });
     var robberTile = tilePos[data.robberTileId];
@@ -623,6 +642,34 @@
     var hits = ray.intersectObjects(hitMeshes, false);
     return hits.length ? hits[0].object.userData.pick : null;
   }
+  function setBuildingOpacity(group, opacity) {
+    if (!group) return;
+    group.traverse(function (o) {
+      if (!o.material) return;
+      (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (m) {
+        m.transparent = opacity < 1;
+        m.opacity = opacity;
+        m.depthWrite = opacity >= 1;
+      });
+    });
+  }
+  function fadeHoveredBuilding(clientX, clientY) {
+    var found = null;
+    if (buildingGroups.length && renderer && camera) {
+      var rect = renderer.domElement.getBoundingClientRect();
+      var mouse = new THREE.Vector2(
+        ((clientX - rect.left) / rect.width) * 2 - 1,
+        -((clientY - rect.top) / rect.height) * 2 + 1);
+      var ray = new THREE.Raycaster();
+      ray.setFromCamera(mouse, camera);
+      var hits = ray.intersectObjects(buildingGroups, true);
+      if (hits.length) found = hits[0].object.userData.buildingGroup || null;
+    }
+    if (found === hoveredBuilding) return;
+    setBuildingOpacity(hoveredBuilding, 1);
+    hoveredBuilding = found;
+    setBuildingOpacity(hoveredBuilding, 0.35);
+  }
   function showGhost(pick) {
     disposeGroup(ghostGroup); ghostGroup = null;
     if (!pick || pick.kind !== 'vertex' || !lastData) return;
@@ -660,10 +707,13 @@
     });
     el.addEventListener('pointermove', function (e) {
       if (!pointers.has(e.pointerId)) {
-        if (e.pointerType === 'mouse' && hitMeshes.length) {
-          var pick = pickAt(e.clientX, e.clientY);
-          el.style.cursor = pick ? 'pointer' : 'grab';
-          showGhost(pick);
+        if (e.pointerType === 'mouse') {
+          if (hitMeshes.length) {
+            var pick = pickAt(e.clientX, e.clientY);
+            el.style.cursor = pick ? 'pointer' : 'grab';
+            showGhost(pick);
+          }
+          fadeHoveredBuilding(e.clientX, e.clientY);
         }
         return;
       }
