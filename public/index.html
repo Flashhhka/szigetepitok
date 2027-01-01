@@ -7,7 +7,7 @@
 <title>Szigetépítők</title>
 <meta name="description" content="Szigetépítők – online társasjáték barátokkal vagy botok ellen.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="styles.css?v=3">
+<link rel="stylesheet" href="styles.css?v=4">
 </head>
 <body>
 <div class="sea-glow" aria-hidden="true"></div>
@@ -170,23 +170,19 @@
     <div class="game-grid">
       <div class="board-col">
         <div class="board-frame">
-          <svg id="boardSvg" role="img" aria-label="Szigetépítők játéktábla"></svg>
+          <svg id="boardSvg" role="img" aria-label="Szigetépítők játéktábla. Görgővel vagy két ujjal zoomolható, húzással mozgatható." tabindex="0"></svg>
+          <div class="map-controls" aria-label="Térkép vezérlése">
+            <button class="map-control-btn" id="zoomInBtn" type="button" aria-label="Térkép nagyítása">+</button>
+            <span class="zoom-level" id="zoomLevel" aria-live="polite">100%</span>
+            <button class="map-control-btn" id="zoomOutBtn" type="button" aria-label="Térkép kicsinyítése">−</button>
+            <button class="map-control-btn map-reset-btn" id="zoomResetBtn" type="button" aria-label="Térkép nézetének visszaállítása" title="Nézet visszaállítása">⌂</button>
+          </div>
+          <div class="map-hint" aria-hidden="true">Görgő / pinch: zoom · húzás: mozgatás</div>
           <div class="board-legend" aria-hidden="true">
             <span>🌲 fa</span><span>🧱 agyag</span><span>🌾 gabona</span><span>🐑 gyapjú</span><span>⛏️ érc</span><span>🏜️ sivatag</span>
           </div>
         </div>
 
-        <div class="card dice-card" id="diceCard">
-          <div class="dice-area">
-            <div class="die" id="dieA" aria-label="Első kocka"></div>
-            <div class="die" id="dieB" aria-label="Második kocka"></div>
-            <div class="dice-meta">
-              <div class="dice-total" id="diceTotal">–</div>
-              <div class="dice-who" id="diceWho">Még nem volt dobás</div>
-            </div>
-          </div>
-          <button class="btn btn-amber btn-big" id="rollBtn" type="button">🎲 Dobás</button>
-        </div>
       </div>
 
       <aside class="side-col">
@@ -201,22 +197,6 @@
           <div class="cost-helper" id="costHelper"></div>
         </div>
 
-        <div class="card build-card" id="buildCard">
-          <h2 class="section-title">🔨 Építés</h2>
-          <div class="build-modes" role="group" aria-label="Építési mód">
-            <button class="build-mode" id="modeRoad" type="button" data-mode="road">
-              <span class="build-mode-icon">🛤️</span><span>Út</span><small id="costRoad"></small>
-            </button>
-            <button class="build-mode" id="modeHouse" type="button" data-mode="house">
-              <span class="build-mode-icon">🏠</span><span>Ház</span><small id="costHouse"></small>
-            </button>
-            <button class="build-mode" id="modeCity" type="button" data-mode="city">
-              <span class="build-mode-icon">🏰</span><span>Város</span><small id="costCity"></small>
-            </button>
-          </div>
-          <p class="note" id="buildHint"></p>
-          <button class="btn btn-teal btn-big" id="endTurnBtn" type="button">⏭️ Kör vége</button>
-        </div>
 
         <div class="card trade-card" id="tradeCard">
           <h2 class="section-title">🤝 Kereskedelem</h2>
@@ -259,6 +239,36 @@
           <ol class="log" id="logList" aria-live="polite"></ol>
         </div>
       </aside>
+    </div>
+    <div class="action-dock" aria-label="Játék akciók">
+      <div class="dock-dice" id="diceCard">
+        <div class="dice-area">
+          <div class="die" id="dieA" aria-label="Első kocka"></div>
+          <div class="die" id="dieB" aria-label="Második kocka"></div>
+          <div class="dice-meta">
+            <div class="dice-total" id="diceTotal">–</div>
+            <div class="dice-who" id="diceWho">Még nem volt dobás</div>
+          </div>
+        </div>
+      </div>
+      <div class="dock-build" id="buildCard">
+        <div class="build-modes" role="group" aria-label="Építési mód">
+          <button class="build-mode" id="modeRoad" type="button" data-mode="road">
+            <span class="build-mode-icon">🛤️</span><span>Út</span><small id="costRoad"></small>
+          </button>
+          <button class="build-mode" id="modeHouse" type="button" data-mode="house">
+            <span class="build-mode-icon">🏠</span><span>Ház</span><small id="costHouse"></small>
+          </button>
+          <button class="build-mode" id="modeCity" type="button" data-mode="city">
+            <span class="build-mode-icon">🏰</span><span>Város</span><small id="costCity"></small>
+          </button>
+        </div>
+        <p class="dock-hint" id="buildHint"></p>
+      </div>
+      <div class="dock-actions">
+        <button class="btn btn-amber dock-roll" id="rollBtn" type="button">🎲 Dobás</button>
+        <button class="btn btn-teal dock-end" id="endTurnBtn" type="button">⏭️ Kör vége</button>
+      </div>
     </div>
   </section>
 </main>
@@ -306,6 +316,6 @@
   <p>Szigetépítők · építs, kereskedj, győzz 🏝️</p>
 </footer>
 
-<script src="app.js?v=3"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>

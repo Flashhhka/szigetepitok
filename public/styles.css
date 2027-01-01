@@ -493,3 +493,220 @@ main{position:relative;z-index:1;max-width:1320px;margin:0 auto;padding:clamp(14
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
   html{scroll-behavior:auto}
 }
+
+/* ================= 2.5D sziget + rögzített akciósáv ================= */
+body{
+  background:
+    radial-gradient(900px 520px at 82% -8%, rgba(45,212,191,.24), transparent 62%),
+    radial-gradient(760px 560px at -8% 18%, rgba(56,189,248,.20), transparent 62%),
+    radial-gradient(900px 620px at 50% 112%, rgba(245,158,11,.13), transparent 64%),
+    linear-gradient(180deg,#07304d 0%,#04182e 46%,#020d1a 100%);
+}
+main{max-width:1520px}
+.card{
+  background:
+    linear-gradient(180deg,rgba(255,255,255,.055),transparent 34%),
+    linear-gradient(180deg,rgba(16,63,96,.96),rgba(7,37,61,.97));
+  border-color:rgba(103,232,249,.34);
+  box-shadow:0 18px 42px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.09);
+}
+.hero{
+  position:relative;padding:clamp(24px,4vw,44px);border-radius:28px;overflow:hidden;
+  background:
+    radial-gradient(70% 90% at 50% 0%,rgba(103,232,249,.20),transparent 62%),
+    linear-gradient(180deg,rgba(10,62,94,.72),rgba(4,28,48,.72));
+  border:1px solid rgba(103,232,249,.28);
+  box-shadow:0 24px 60px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.10);
+}
+body:has(#gameView:not([hidden])) main{padding-bottom:196px}
+body:has(#gameView:not([hidden])) .footer{display:none}
+body:has(#gameView:not([hidden])) .topbar{padding-top:7px;padding-bottom:7px}
+body:has(#gameView:not([hidden])) .brand-mark svg{width:34px;height:34px}
+body:has(#gameView:not([hidden])) .brand-text{font-size:1.16rem}
+
+.game-head{margin-bottom:9px}
+.turn-banner{
+  padding:10px 16px;margin-bottom:10px;border-radius:16px;
+  box-shadow:0 12px 28px rgba(0,0,0,.30),inset 0 1px 0 rgba(255,255,255,.12);
+}
+.thinking-banner{margin-bottom:10px}
+.game-grid{
+  grid-template-columns:minmax(0,1fr) minmax(330px,372px);
+  gap:16px;align-items:start;
+}
+.board-col{position:sticky;top:64px}
+.side-col{
+  position:sticky;top:64px;max-height:calc(100dvh - 250px);
+  overflow-y:auto;overscroll-behavior:contain;padding-right:3px;
+  scrollbar-width:thin;scrollbar-color:var(--teal-dark) transparent;
+}
+.board-frame{
+  position:relative;overflow:hidden;padding:0;border-radius:24px;
+  border:1px solid rgba(125,211,252,.46);
+  background:linear-gradient(180deg,#074768,#021b30);
+  box-shadow:0 28px 70px rgba(0,0,0,.52),inset 0 0 0 1px rgba(255,255,255,.06),inset 0 -28px 60px rgba(0,0,0,.28);
+}
+.board-frame::after{
+  content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+  box-shadow:inset 0 0 90px rgba(1,12,24,.42),inset 0 1px 0 rgba(255,255,255,.14);
+}
+#boardSvg{
+  display:block;width:100%;height:min(74dvh,820px);min-height:560px;max-height:none;
+  touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;
+}
+#boardSvg.is-panning{cursor:grabbing}
+#boardSvg:focus-visible{outline:3px solid var(--amber2);outline-offset:-3px}
+.map-controls{
+  position:absolute;z-index:5;top:14px;right:14px;display:grid;gap:6px;justify-items:center;
+  padding:7px;border-radius:16px;background:rgba(3,25,43,.78);
+  border:1px solid rgba(125,211,252,.38);backdrop-filter:blur(10px);
+  box-shadow:0 14px 32px rgba(0,0,0,.38);
+}
+.map-control-btn{
+  width:44px;height:44px;border-radius:12px;border:1px solid rgba(186,230,253,.34);
+  background:linear-gradient(180deg,rgba(56,189,248,.28),rgba(8,47,73,.92));
+  color:#e0f2fe;font-size:1.45rem;font-weight:900;line-height:1;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 6px 14px rgba(0,0,0,.28);
+}
+.map-control-btn:hover{filter:brightness(1.18)}
+.map-control-btn:active{transform:translateY(1px)}
+.map-reset-btn{font-size:1.18rem}
+.zoom-level{font-size:.72rem;font-weight:900;color:#bae6fd;min-width:44px;text-align:center}
+.map-hint{
+  position:absolute;z-index:5;top:14px;left:14px;padding:7px 11px;border-radius:999px;
+  color:#dbeafe;font-size:.78rem;font-weight:800;background:rgba(3,25,43,.66);
+  border:1px solid rgba(125,211,252,.30);backdrop-filter:blur(9px);pointer-events:none;
+}
+.board-legend{
+  position:absolute;z-index:5;left:14px;bottom:12px;justify-content:flex-start;
+  padding:7px 11px;border-radius:999px;color:#dbeafe;background:rgba(3,25,43,.68);
+  border:1px solid rgba(125,211,252,.28);backdrop-filter:blur(9px);pointer-events:none;
+}
+
+/* SVG: minden vonalvastagság user-unitben értendő */
+.tile-hex{stroke:rgba(31,45,28,.72);stroke-linejoin:round}
+.tile-frame{stroke:rgba(255,248,220,.30)}
+.tile-producing .tile-hex{stroke:#fde047;stroke-width:.085}
+.tile-producing{filter:drop-shadow(0 0 10px rgba(253,224,71,.95))}
+.tile-clickable:hover .tile-hex{stroke:#fff;stroke-width:.085}
+.number-badge .badge-face{filter:drop-shadow(0 3px 3px rgba(0,0,0,.38))}
+.number-badge text{font-weight:950;fill:#5b2d0c;text-anchor:middle;dominant-baseline:central;paint-order:stroke;stroke:rgba(255,251,235,.75);stroke-width:.018}
+.number-badge.hot text{fill:#c81e1e}
+.number-badge .pip{fill:#7c3f0d;stroke:none!important;filter:none}
+.number-badge.hot .pip{fill:#c81e1e;stroke:none!important}
+.road-casing{stroke:#3b2413;stroke-linecap:round;pointer-events:none}
+.road-line{stroke-linecap:round;pointer-events:none}
+.road-planks{stroke:rgba(59,36,19,.48);stroke-linecap:round;pointer-events:none}
+.road-highlight{stroke:rgba(255,255,255,.58);stroke-linecap:round;pointer-events:none}
+.building{filter:drop-shadow(0 3px 3px rgba(0,0,0,.45));pointer-events:none}
+.legal-road .glow-line{stroke:#fde047;stroke-dasharray:.13 .1;filter:drop-shadow(0 0 7px rgba(253,224,71,.95))}
+@keyframes dashmove{to{stroke-dashoffset:-.46}}
+.legal-vertex .ghost{opacity:.78}
+.legal-vertex .ghost-ring{fill:rgba(255,240,190,.13);stroke:#fff7cc;stroke-width:.032;stroke-dasharray:.068 .054}
+
+/* rögzített akciósáv */
+.action-dock{
+  position:fixed;z-index:55;left:50%;bottom:calc(12px + env(safe-area-inset-bottom));
+  transform:translateX(-50%);width:min(1240px,calc(100vw - 24px));
+  display:grid;grid-template-columns:minmax(250px,320px) minmax(330px,1fr) minmax(210px,260px);
+  gap:14px;align-items:center;padding:12px 14px;border-radius:22px;
+  background:
+    linear-gradient(180deg,rgba(255,255,255,.09),transparent 38%),
+    linear-gradient(180deg,rgba(10,52,82,.96),rgba(4,28,48,.97));
+  border:1px solid rgba(125,211,252,.46);
+  box-shadow:0 24px 64px rgba(0,0,0,.58),inset 0 1px 0 rgba(255,255,255,.13);
+  backdrop-filter:blur(14px);
+}
+.dock-dice{min-width:0}
+.dock-dice .dice-area{gap:10px}
+.dock-dice .die{width:52px;height:52px;border-radius:13px}
+.dock-dice .die .pip{width:10px;height:10px}
+.dock-dice .dice-total{font-size:1.85rem}
+.dock-dice .dice-who{font-size:.8rem;line-height:1.25}
+.dock-build{min-width:0}
+.dock-build .build-modes{gap:8px}
+.dock-build .build-mode{
+  min-height:58px;padding:7px 4px 6px;border-radius:14px;
+  background:linear-gradient(180deg,rgba(20,83,116,.92),rgba(5,38,61,.96));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.10),0 8px 18px rgba(0,0,0,.25);
+}
+.dock-build .build-mode-icon{font-size:1.28rem}
+.dock-build .build-mode small{font-size:.7rem;white-space:nowrap}
+.dock-hint{
+  margin:6px 2px 0;color:var(--muted);font-size:.78rem;font-weight:650;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;
+}
+.dock-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.dock-actions .btn{min-height:62px;border-radius:16px;padding:9px 10px;font-size:1rem;line-height:1.15}
+.dock-roll{box-shadow:0 12px 26px rgba(245,158,11,.38),inset 0 1px 0 rgba(255,255,255,.45)}
+.dock-end{
+  color:#022c22;background:linear-gradient(180deg,#6ee7b7,#14b8a6);
+  box-shadow:0 12px 26px rgba(20,184,166,.38),inset 0 1px 0 rgba(255,255,255,.45);
+}
+.dock-actions .btn:disabled{opacity:.48;filter:saturate(.55)}
+.toast-wrap{bottom:calc(150px + env(safe-area-inset-bottom))}
+
+/* oldalsáv kártyák */
+.players-card,.hand-card,.trade-card,.log-card{padding:16px}
+.player-card,.hand-res,.cost-row{
+  background:linear-gradient(180deg,rgba(13,58,88,.92),rgba(5,34,55,.94));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 8px 18px rgba(0,0,0,.22);
+}
+.hand-res.wood{background:linear-gradient(180deg,rgba(22,101,52,.72),rgba(5,34,55,.94))}
+.hand-res.clay{background:linear-gradient(180deg,rgba(154,61,30,.72),rgba(5,34,55,.94))}
+.hand-res.grain{background:linear-gradient(180deg,rgba(161,98,7,.72),rgba(5,34,55,.94))}
+.hand-res.wool{background:linear-gradient(180deg,rgba(77,124,15,.72),rgba(5,34,55,.94))}
+.hand-res.ore{background:linear-gradient(180deg,rgba(71,85,105,.82),rgba(5,34,55,.94))}
+
+@media (max-width:1180px){
+  .game-grid{grid-template-columns:minmax(0,1fr) minmax(300px,340px)}
+  .action-dock{grid-template-columns:minmax(220px,280px) minmax(300px,1fr) minmax(190px,230px)}
+}
+@media (max-width:980px){
+  body:has(#gameView:not([hidden])) main{padding-bottom:238px}
+  .game-grid{grid-template-columns:minmax(0,1fr)}
+  .board-col{position:static}
+  .side-col{position:static;max-height:none;overflow:visible;padding-right:0}
+  #boardSvg{height:64dvh;min-height:500px}
+  .action-dock{
+    width:calc(100vw - 16px);bottom:calc(8px + env(safe-area-inset-bottom));
+    grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);
+    grid-template-areas:"dice actions" "build build";
+    gap:9px;padding:10px;border-radius:20px;
+  }
+  .dock-dice{grid-area:dice}
+  .dock-build{grid-area:build}
+  .dock-actions{grid-area:actions}
+  .dock-hint{display:none}
+  .dock-build .build-mode{min-height:54px}
+  .dock-actions .btn{min-height:56px;font-size:.94rem}
+  .toast-wrap{bottom:calc(196px + env(safe-area-inset-bottom))}
+}
+@media (max-width:560px){
+  body:has(#gameView:not([hidden])) main{padding:8px 8px 244px}
+  .game-head{justify-content:space-between;margin-bottom:7px}
+  .game-head-left,.game-head-right{justify-content:flex-start;gap:6px}
+  .game-head-right .btn{padding:6px 8px;font-size:.78rem}
+  .phase-pill{font-size:.78rem;padding:4px 10px}
+  .room-pill{font-size:.8rem;padding-left:9px}
+  .turn-banner{font-size:.96rem;padding:9px 11px;margin-bottom:8px}
+  #boardSvg{height:61dvh;min-height:452px}
+  .board-frame{border-radius:19px}
+  .map-controls{top:9px;right:9px;padding:5px;gap:4px;border-radius:14px}
+  .map-control-btn{width:42px;height:42px}
+  .map-hint{display:none}
+  .board-legend{left:9px;bottom:9px;font-size:.7rem;gap:3px 8px;padding:6px 9px;max-width:calc(100% - 74px)}
+  .dock-dice .die{width:43px;height:43px;border-radius:11px}
+  .dock-dice .die .pip{width:8px;height:8px}
+  .dock-dice .dice-area{gap:7px}
+  .dock-dice .dice-total{font-size:1.45rem}
+  .dock-dice .dice-who{font-size:.68rem;max-width:92px}
+  .dock-actions{gap:7px}
+  .dock-actions .btn{min-height:54px;padding:7px 5px;font-size:.88rem;border-radius:14px}
+  .dock-build .build-modes{gap:7px}
+  .dock-build .build-mode{min-height:52px;font-size:.9rem}
+  .dock-build .build-mode-icon{font-size:1.12rem}
+  .dock-build .build-mode small{font-size:.64rem}
+  .players-card,.hand-card,.trade-card,.log-card{padding:14px}
+  .hand{gap:5px}
+}
