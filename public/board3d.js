@@ -85,9 +85,10 @@
       for (i = -6; i < 14; i++) { g.beginPath(); g.moveTo(i * 26, 256); g.lineTo(i * 26 + 70, 0); g.stroke(); }
     }
     if (resource === 'clay') {
-      for (i = 5; i > 0; i--) {
-        g.fillStyle = i % 2 ? 'rgba(140,62,28,.45)' : 'rgba(240,150,90,.35)';
-        g.beginPath(); g.arc(128, 128, i * 24, 0, 7); g.fill();
+      for (i = 0; i < 26; i++) {
+        x = rnd() * 256; y = rnd() * 256;
+        g.fillStyle = i % 2 ? 'rgba(140,62,28,.32)' : 'rgba(240,150,90,.28)';
+        g.beginPath(); g.ellipse(x, y, 16 + rnd() * 30, 6 + rnd() * 11, rnd() * 3, 0, 7); g.fill();
       }
     }
     if (resource === 'desert') {
@@ -175,15 +176,25 @@
   }
 
   /* ---------- terepelemek ---------- */
-  function scatterInHex(rnd, count, maxR, minCenter) {
+  function scatterInHex(rnd, count, maxR, minCenter, minDist) {
     var pts = [], guard = 0;
-    while (pts.length < count && guard++ < count * 40) {
+    while (pts.length < count && guard++ < count * 120) {
       var a = rnd() * Math.PI * 2, r = Math.sqrt(rnd()) * maxR;
       var x = Math.cos(a) * r, z = Math.sin(a) * r;
-      // hatszögön belül: |x|<=0.866, |z|<=1 és átlós korlátok
-      if (Math.abs(x) > 0.80) continue;
-      if (Math.abs(z) + Math.abs(x) * 0.577 > 0.90) continue;
+      // Szigorúan a hatszögön belül, ráhagyással a dekor sugarára,
+      // hogy semmi ne lógjon át a szomszéd mezőre.
+      if (Math.abs(x) > 0.70) continue;
+      if (Math.abs(z) + Math.abs(x) * 0.577 > 0.79) continue;
+      // A középpont (számjelvény) környéke szabad marad.
       if (Math.hypot(x, z) < minCenter) continue;
+      // Dekorelemek ne takarják egymást.
+      var ok = true;
+      if (minDist) {
+        for (var i = 0; i < pts.length; i++) {
+          if (Math.hypot(x - pts[i][0], z - pts[i][1]) < minDist) { ok = false; break; }
+        }
+      }
+      if (!ok) continue;
       pts.push([x, z]);
     }
     return pts;
@@ -207,10 +218,10 @@
     var cx = tile.x, cz = tile.y;
     var pts, i;
     if (tile.resource === 'wood') {
-      pts = scatterInHex(rnd, 15, 0.82, 0.36);
+      pts = scatterInHex(rnd, 11, 0.68, 0.48, 0.34);
       var trunks = [], lower = [], upper = [];
       pts.forEach(function (p) {
-        var h = 0.5 + rnd() * 0.34, w = 0.16 + rnd() * 0.07;
+        var h = 0.42 + rnd() * 0.24, w = 0.125 + rnd() * 0.045;
         trunks.push({ x: cx + p[0], y: TOP_Y + 0.07, z: cz + p[1], sx: 1, sy: 1, sz: 1 });
         lower.push({ x: cx + p[0], y: TOP_Y + h * 0.52, z: cz + p[1], sx: w / 0.2, sy: h / 0.62, sz: w / 0.2, ry: rnd() * 3 });
         upper.push({ x: cx + p[0], y: TOP_Y + h * 0.82, z: cz + p[1], sx: w / 0.2 * 0.68, sy: h / 0.62 * 0.72, sz: w / 0.2 * 0.68, ry: rnd() * 3 });
@@ -219,20 +230,20 @@
       group.add(instanced(new THREE.ConeGeometry(0.2, 0.62, 8), mat('#176b31', { flatShading: true }), lower));
       group.add(instanced(new THREE.ConeGeometry(0.2, 0.62, 8), mat('#278a43', { flatShading: true }), upper));
     } else if (tile.resource === 'grain') {
-      pts = scatterInHex(rnd, 110, 0.86, 0.34);
+      pts = scatterInHex(rnd, 64, 0.72, 0.44, 0.13);
       var stalks = [], heads = [];
       pts.forEach(function (p) {
-        var h = 0.27 + rnd() * 0.13, lean = (rnd() - 0.5) * 0.22;
+        var h = 0.23 + rnd() * 0.1, lean = (rnd() - 0.5) * 0.22;
         stalks.push({ x: cx + p[0], y: TOP_Y + h / 2, z: cz + p[1], sy: h / 0.4, rz: lean });
         heads.push({ x: cx + p[0] - lean * h * 0.8, y: TOP_Y + h + 0.05, z: cz + p[1], sy: 0.9 + rnd() * 0.5, rz: lean });
       });
       group.add(instanced(new THREE.CylinderGeometry(0.012, 0.017, 0.4, 5), mat('#b57f14'), stalks, false));
       group.add(instanced(new THREE.ConeGeometry(0.055, 0.18, 6), mat('#e0a81e', { flatShading: true }), heads, false));
     } else if (tile.resource === 'wool') {
-      pts = scatterInHex(rnd, 42, 0.86, 0.34);
+      pts = scatterInHex(rnd, 26, 0.72, 0.44, 0.2);
       group.add(instanced(new THREE.ConeGeometry(0.05, 0.14, 6), mat('#5da83c', { flatShading: true }),
         pts.map(function (p) { return { x: cx + p[0], y: TOP_Y + 0.06, z: cz + p[1], sy: 0.8 + rnd() * 0.9, ry: rnd() * 3 }; }), false));
-      var sheepPts = scatterInHex(rnd, 5, 0.72, 0.4);
+      var sheepPts = scatterInHex(rnd, 4, 0.64, 0.5, 0.4);
       var bodies = [], heads2 = [];
       sheepPts.forEach(function (p) {
         var ry = rnd() * Math.PI * 2, s = 0.85 + rnd() * 0.4;
@@ -245,45 +256,49 @@
       group.add(instanced(new THREE.SphereGeometry(0.11, 10, 8), mat('#ffffff', { roughness: 1 }), bodies));
       group.add(instanced(new THREE.SphereGeometry(0.055, 8, 7), mat('#3a3a3a'), heads2));
     } else if (tile.resource === 'ore') {
-      var peaks = [[-0.42, -0.3, 0.62], [0.4, -0.38, 0.5], [-0.45, 0.34, 0.46], [0.44, 0.3, 0.56], [0.02, -0.58, 0.4]];
+      var peaks = [[-0.5, -0.34, 0.54], [0.5, -0.36, 0.44], [-0.52, 0.36, 0.4], [0.52, 0.34, 0.5]];
       peaks.forEach(function (p) {
         var h = p[2];
         var rock = shadowed(new THREE.Mesh(
-          new THREE.ConeGeometry(0.3, h, 7), mat('#66727f', { flatShading: true })));
+          new THREE.ConeGeometry(0.23, h, 7), mat('#66727f', { flatShading: true })));
         rock.position.set(cx + p[0], TOP_Y + h / 2 - 0.03, cz + p[1]);
         rock.rotation.y = rnd() * 3;
         group.add(rock);
         var cap = shadowed(new THREE.Mesh(
-          new THREE.ConeGeometry(0.13, h * 0.42, 7), mat('#ffffff', { flatShading: true })));
+          new THREE.ConeGeometry(0.1, h * 0.42, 7), mat('#ffffff', { flatShading: true })));
         cap.position.set(cx + p[0], TOP_Y + h - h * 0.21 - 0.03, cz + p[1]);
         cap.rotation.y = rock.rotation.y;
         group.add(cap);
       });
-      pts = scatterInHex(rnd, 12, 0.84, 0.36);
+      pts = scatterInHex(rnd, 8, 0.7, 0.48, 0.24);
       group.add(instanced(new THREE.DodecahedronGeometry(0.055), mat('#5f6b78', { flatShading: true }),
         pts.map(function (p) { return { x: cx + p[0], y: TOP_Y + 0.035, z: cz + p[1], s: 0.6 + rnd(), ry: rnd() * 3 }; })));
       var crystal = shadowed(new THREE.Mesh(new THREE.OctahedronGeometry(0.09),
         mat('#37d5e8', { emissive: '#0e7d94', emissiveIntensity: 0.55, flatShading: true })));
-      crystal.position.set(cx + 0.55, TOP_Y + 0.12, cz + 0.05); crystal.scale.y = 1.7;
+      crystal.position.set(cx + 0.08, TOP_Y + 0.12, cz - 0.62); crystal.scale.y = 1.7;
       group.add(crystal);
     } else if (tile.resource === 'clay') {
-      for (i = 0; i < 3; i++) {
-        var ring = shadowed(new THREE.Mesh(
-          new THREE.CylinderGeometry(0.62 - i * 0.14, 0.66 - i * 0.14, 0.055, 24),
-          mat(['#b34a28', '#96401f', '#7c3418'][i])));
-        ring.position.set(cx, TOP_Y + 0.015 + i * 0.028, cz);
-        group.add(ring);
-      }
-      pts = scatterInHex(rnd, 9, 0.84, 0.55);
+      // Téglakupacok kör alakú gödör helyett, hogy ne legyen második „kör”.
+      [[-0.42, 0.34], [0.44, -0.36], [-0.5, -0.3]].forEach(function (p) {
+        for (var layer = 0; layer < 3; layer++) {
+          var stack = shadowed(new THREE.Mesh(
+            new THREE.BoxGeometry(0.3 - layer * 0.06, 0.07, 0.2 - layer * 0.03),
+            mat(['#b34a28', '#a04422', '#8f3c1e'][layer])));
+          stack.position.set(cx + p[0], TOP_Y + 0.04 + layer * 0.07, cz + p[1]);
+          stack.rotation.y = rnd() * 0.8 - 0.4;
+          group.add(stack);
+        }
+      });
+      pts = scatterInHex(rnd, 7, 0.7, 0.5, 0.3);
       group.add(instanced(new THREE.BoxGeometry(0.17, 0.075, 0.09), mat('#b34a28'),
         pts.map(function (p) { return { x: cx + p[0], y: TOP_Y + 0.1, z: cz + p[1], ry: rnd() * 3 }; })));
     } else { // desert
-      [[-0.4, -0.32, 0.5], [0.38, 0.36, 0.62], [0.45, -0.4, 0.4]].forEach(function (p) {
+      [[-0.48, -0.36, 0.36], [0.42, 0.42, 0.42], [0.52, -0.42, 0.3]].forEach(function (p) {
         var dune = shadowed(new THREE.Mesh(new THREE.SphereGeometry(p[2] * 0.82, 14, 10), mat('#e3c078')));
         dune.scale.y = 0.24; dune.position.set(cx + p[0], TOP_Y - 0.02, cz + p[1]);
         group.add(dune);
       });
-      [[-0.55, 0.3], [0.58, -0.05], [-0.1, -0.62]].forEach(function (p) {
+      [[-0.58, 0.28], [0.6, -0.08], [-0.14, -0.64]].forEach(function (p) {
         var cactus = new THREE.Group();
         var trunk = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 0.42, 8), mat('#2e8b57')));
         trunk.position.y = 0.21; cactus.add(trunk);
@@ -294,9 +309,9 @@
         cactus.position.set(cx + p[0], TOP_Y, cz + p[1]);
         group.add(cactus);
       });
-      var oasis = new THREE.Mesh(new THREE.CircleGeometry(0.2, 20),
+      var oasis = new THREE.Mesh(new THREE.CircleGeometry(0.16, 20),
         mat('#1fb6d9', { roughness: 0.25 }));
-      oasis.rotation.x = -Math.PI / 2; oasis.position.set(cx + 0.42, TOP_Y + 0.012, cz + 0.48);
+      oasis.rotation.x = -Math.PI / 2; oasis.position.set(cx - 0.5, TOP_Y + 0.012, cz - 0.42);
       oasis.receiveShadow = true;
       group.add(oasis);
     }
@@ -438,20 +453,14 @@
       staticGroup.add(hex);
       staticGroup.add(buildDecor(tile));
       if (tile.number != null) {
-        var hot = tile.number === 6 || tile.number === 8;
-        var tokenTop = new THREE.MeshStandardMaterial({ map: tokenTexture(tile.number), roughness: 0.55 });
-        var token = shadowed(new THREE.Mesh(
-          new THREE.CylinderGeometry(0.31, 0.32, 0.09, 28),
-          [mat(hot ? '#d92c1e' : '#c9a45c'), tokenTop, mat('#e8d9ae')]));
-        token.position.set(tile.x, TOP_Y + 0.07, tile.y);
-        token.rotation.y = Math.PI / 2;
-        staticGroup.add(token);
-        // Lebegő számjelvény: mindig olvasható, ház/fa nem takarhatja ki.
+        // Egyetlen számjelzés mezőnként: lebegő jelvény a pöttyökkel,
+        // mindig olvasható, ház/fa nem takarhatja ki. (Földi érme nincs,
+        // különben dupla kör látszana.)
         var badge = new THREE.Sprite(new THREE.SpriteMaterial({
           map: tokenTexture(tile.number, true), depthTest: false, transparent: true,
         }));
-        badge.scale.set(0.44, 0.44, 1);
-        badge.position.set(tile.x, TOP_Y + 0.34, tile.y);
+        badge.scale.set(0.47, 0.47, 1);
+        badge.position.set(tile.x, TOP_Y + 0.3, tile.y);
         badge.renderOrder = 30;
         staticGroup.add(badge);
       }
